@@ -33,9 +33,9 @@ const hideHomeHint = () => {
 
 // 要做的事：两周内的先列出来，更远的收起来
 const allTodo = computed(() => items.value.dated.filter((x) => ['deadline', 'unbooked'].includes(dateMeaning(x.st))))
-const todo = computed(() =>
-  pastLast([...allTodo.value.filter((x) => x.days <= 14), ...items.value.undated.filter((x) => !isEventLike(x.st))]),
-)
+const todo = computed(() => pastLast(allTodo.value.filter((x) => x.days <= 14)))
+// 还没写期限的（要自己动手、但不知道截止日的）：单独收起来，免得把有截止的事挤下去
+const undatedTodo = computed(() => items.value.undated.filter((x) => !isEventLike(x.st)))
 const later = computed(() => allTodo.value.filter((x) => x.days > 14))
 // 要去的 + 出结果的日子（结果通知只是提醒）
 const going = computed(() => pastLast(items.value.dated.filter((x) => ['event', 'result'].includes(dateMeaning(x.st)))))
@@ -117,7 +117,7 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
     <span v-if="pastCount" class="summary__past">另有 {{ pastCount }} 件已过时间（灰色的，排在最后）</span>
   </p>
 
-  <p v-if="!todo.length && !going.length && !items.waiting.length && !unscheduled.length" class="state">
+  <p v-if="!todo.length && !later.length && !undatedTodo.length && !going.length && !items.waiting.length && !unscheduled.length" class="state">
     现在没有要做的事。在「公司」里给选考的环节写上日期，就会出现在这里。
   </p>
 
@@ -157,6 +157,25 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
       </li>
     </ul>
   </section>
+
+  <details v-if="undatedTodo.length" class="fold-group">
+    <summary>📝 还没写期限的（{{ undatedTodo.length }}）</summary>
+    <ul class="items">
+      <li v-for="x in undatedTodo" :key="x.key" class="item">
+        <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
+          <span class="item__what">
+            <span class="item__name">{{ x.company }}</span>
+            <span class="item__stage">{{ x.st.name }}</span>
+            <span class="item__sub">
+              <span class="tag" :class="`tag--${x.sel.kind}`">{{ x.sel.kind }}</span>
+              <span v-if="x.st.prep" class="item__prep">{{ firstLine(x.st.prep) }}</span>
+            </span>
+          </span>
+          <span class="item__due">›</span>
+        </button>
+      </li>
+    </ul>
+  </details>
 
   <details v-if="later.length" class="fold-group">
     <summary>⏰ 两周以后才截止的（{{ later.length }}）</summary>
