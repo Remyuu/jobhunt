@@ -102,6 +102,9 @@ const saveBook = async () => {
   if (ok) booking.value = null
 }
 
+// 点「另有 N 件已过时间」：滚到第一张灰色卡片
+const jumpToPast = () => document.querySelector('.item--past')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+
 const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st) => st.id), result)
 </script>
 
@@ -111,10 +114,10 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
   </div>
   <p class="summary">
     <template v-if="urgent">
-      <b class="urgent">{{ urgent }} 件快到期了</b>（今天和 3 天内）
+      <b class="urgent">3 天内有 {{ urgent }} 件事</b>（截止和要去的，含今天）
     </template>
     <template v-else>3 天内没有要赶的事 🎉</template>
-    <span v-if="pastCount" class="summary__past">另有 {{ pastCount }} 件已过时间（灰色的，排在最后）</span>
+    <button v-if="pastCount" type="button" class="a-link summary__past" @click="jumpToPast">另有 {{ pastCount }} 件已过时间还没处理 ↓</button>
   </p>
 
   <p v-if="!todo.length && !later.length && !undatedTodo.length && !going.length && !items.waiting.length && !unscheduled.length" class="state">
@@ -319,7 +322,9 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
 
 .summary__past {
   display: block;
+  margin-top: 2px;
   font-size: 12px;
+  color: var(--c-muted);
 }
 
 .group {
