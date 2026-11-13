@@ -80,6 +80,16 @@
   cursor: pointer;
 }
 
+.tabs__dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--c-muted);
+  vertical-align: 6px;
+}
+
 .tabs__badge {
   display: inline-block;
   min-width: 18px;

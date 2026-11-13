@@ -18,6 +18,8 @@ import { agenda, findSelection, reload, state, urgentCount } from './store'
 document.documentElement.lang = 'zh-CN'
 // 标签页标题带上要处理的件数，切到别的标签页也能看到
 const urgent = computed(() => (state.snap ? urgentCount(agenda.value) : 0))
+// 3 天内没事、但有过期没处理的：待办标签上点一个灰点，免得忘了收拾
+const overdue = computed(() => (state.snap ? agenda.value.dated.filter((x) => x.days < 0).length : 0))
 watchEffect(() => (document.title = urgent.value ? `(${urgent.value}) 就活后台` : '就活后台'))
 
 onMounted(reload)
@@ -89,7 +91,8 @@ const page = computed(() => {
           :aria-current="tab === t.key ? 'page' : null"
           @click="go(t.path)"
         >
-          {{ t.label }}<span v-if="t.key === 'home' && urgent" class="tabs__badge">{{ urgent }}</span>
+          {{ t.label }}<span v-if="t.key === 'home' && urgent" class="tabs__badge">{{ urgent }}</span
+          ><span v-else-if="t.key === 'home' && overdue" class="tabs__dot" :title="`有 ${overdue} 件过了时间还没处理`" :aria-label="`有 ${overdue} 件过了时间还没处理`" />
         </button>
       </nav>
     </header>
