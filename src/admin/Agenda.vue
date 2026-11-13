@@ -1,6 +1,5 @@
 <script setup>
 import { computed, onUnmounted, ref } from 'vue'
-import CalendarSubscribe from './CalendarSubscribe.vue'
 import EditDialog from './EditDialog.vue'
 import QuickAdd from './QuickAdd.vue'
 import { dateMeaning, isEventLike, statusLabel } from './config'
@@ -286,7 +285,6 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
   </details>
 
 
-  <CalendarSubscribe />
   <p v-if="homeHint" class="hint" style="margin-top: 12px">
     📱 放到手机桌面：iPhone 用 Safari 打开 → 分享按钮 → 「添加到主屏幕」，以后一点就进来。
     <button type="button" class="a-link" @click="hideHomeHint">知道了</button>

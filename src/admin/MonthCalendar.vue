@@ -2,6 +2,7 @@
 // 「日历」标签页：一个月一页，截止和要去的都放在格子里；点某天，下面列出那天的事
 // 手机上格子太窄，只画小圆点；宽屏直接写「13:00 公司 环节」
 import { computed, ref } from 'vue'
+import CalendarSubscribe from './CalendarSubscribe.vue'
 import QuickAdd from './QuickAdd.vue'
 import { go } from './router'
 import { calendarItems, today } from './store'
@@ -129,6 +130,11 @@ const legend = [
       </li>
     </ul>
   </section>
+
+  <!-- 订阅到手机日历（截止和活动自动出现在手机日历里，到点提醒） -->
+  <div class="sub">
+    <CalendarSubscribe />
+  </div>
 </template>
 
 <style scoped>
@@ -379,6 +385,10 @@ const legend = [
 .day__n {
   font-size: 12px;
   color: var(--c-muted);
+}
+
+.sub {
+  margin-top: 18px;
 }
 
 .day__list {
