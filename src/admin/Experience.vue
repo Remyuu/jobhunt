@@ -24,7 +24,8 @@ const titleOf = (key) => reviewSections.find((s) => s.key === key).title
 
 <template>
   <div class="toolbar">
-    <div class="seg" style="margin-left: 0">
+    <!-- 和「我的备忘」页同一个位置（右边），切换时不跳 -->
+    <div class="seg">
       <button type="button" :aria-pressed="false" @click="go('/m')">我的备忘</button>
       <button type="button" :aria-pressed="true">面试经验</button>
     </div>
