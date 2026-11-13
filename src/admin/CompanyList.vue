@@ -390,6 +390,7 @@ const fieldOf = (c, key) => {
 
 .col__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin: 0;
   padding: 0;

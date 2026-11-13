@@ -176,6 +176,7 @@
 /* 列表页顶部工具栏 */
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-bottom: 12px;
@@ -187,6 +188,7 @@
 
 .seg {
   display: inline-flex;
+  margin-left: auto;
   border: 1px solid var(--c-line);
   border-radius: 10px;
   overflow: hidden;
@@ -195,6 +197,7 @@
 
 .seg button {
   padding: 6px 10px;
+  white-space: nowrap;
   border: none;
   background: none;
   font: inherit;
@@ -288,6 +291,7 @@
 
 .card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   width: 100%;
   padding: 12px 14px;
