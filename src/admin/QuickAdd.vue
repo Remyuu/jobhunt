@@ -38,7 +38,7 @@ const save = async () => {
   const f = form.value
   const target = f.target.trim()
   const name = f.name.trim()
-  if (!target || !name || !f.date) return
+  if (!target || !name || !f.date || (f.status === 'booked' && !f.time)) return
   const patch = { date: f.date, time: f.time, status: f.status, ...(f.place.trim() ? { place: f.place.trim() } : {}) }
   const ok = await commit((list, companies) => {
     let sel = picked.value && list.find((s) => s.id === picked.value.id)
@@ -91,8 +91,8 @@ const save = async () => {
           <input v-model="form.date" type="date" required />
         </label>
         <label class="field field--narrow">
-          <span>时间（可不填）</span>
-          <input v-model="form.time" type="time" />
+          <span>{{ form.status === 'booked' ? '时间 *' : '时间（可不填）' }}</span>
+          <input v-model="form.time" type="time" :required="form.status === 'booked'" />
         </label>
       </div>
       <div class="field">

@@ -87,6 +87,7 @@ const closeStage = () => {
 // 文本框跟着内容变高，长的准备事项不用在小框里滚
 const rows = (text, min) => Math.min(Math.max(min, (text ?? '').split('\n').length + 1), 14)
 const saveStage = async () => {
+  if (editing.value.status === 'booked' && !(editing.value.date && editing.value.time)) return
   const { id, ...patch } = editing.value
   if (await updateStage(id, patch)) editing.value = null
 }
@@ -222,12 +223,12 @@ const saveStage = async () => {
       <template v-if="editing">
         <div class="field-row">
           <label class="field">
-            <span>日期（截止日 / 举办日）</span>
-            <input v-model="editing.date" type="date" />
+            <span>{{ editing.status === 'booked' ? '参加日期 *' : '日期（截止日 / 举办日）' }}</span>
+            <input v-model="editing.date" type="date" :required="editing.status === 'booked'" />
           </label>
           <label class="field field--narrow">
-            <span>时间</span>
-            <input v-model="editing.time" type="time" />
+            <span>{{ editing.status === 'booked' ? '时间 *' : '时间' }}</span>
+            <input v-model="editing.time" type="time" :required="editing.status === 'booked'" />
           </label>
         </div>
         <div class="field">

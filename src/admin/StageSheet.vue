@@ -2,7 +2,7 @@
 // 点环节格子弹出的面板：一下改状态、日期 + 写两句记录；形式、地点、准备这些去「更多」里写
 import { computed, ref, watch } from 'vue'
 import EditDialog from './EditDialog.vue'
-import { hasResult } from './config'
+import { dateMeaning, hasResult } from './config'
 import { commit, findSelection, setStatus, state } from './store'
 
 const props = defineProps({ selId: { type: String, default: '' }, stageId: { type: String, default: '' } })
@@ -44,6 +44,13 @@ watch(
   },
   { immediate: true },
 )
+// 原来的日期是「预约截止日」的，点成「已预约」时清空，让人填参加的日子；点回去就还原
+watch(pick, (k, old) => {
+  const st = stage.value
+  if (!st || dateMeaning(st) !== 'unbooked') return
+  if (k === 'booked') [date.value, time.value] = ['', '']
+  else if (old === 'booked') [date.value, time.value] = [st.date ?? '', st.time ?? '']
+})
 // 日期清空了，时间也一起清掉（没有日期的时间没意义）
 watch(date, (d) => d || (time.value = ''))
 const reset = () => (from = '')
@@ -61,6 +68,7 @@ const mutate = (fn) =>
   })
 
 const save = async () => {
+  if (pick.value === 'booked' && !(date.value && time.value)) return
   const ok = await mutate((sel, st) => {
     const k = pick.value
     setStatus(st, k === 'wait' || k === 'pass' ? 'done' : k)
@@ -95,14 +103,15 @@ const more = () => {
 <template>
   <EditDialog :open="!!stage" :title="stage?.name ?? ''" can-delete :busy="state.busy" @close="close" @save="save" @delete="remove">
     <template v-if="stage">
+      <!-- 已预约的一定要写参加的日期和时间 -->
       <div class="field-row">
         <label class="field">
-          <span>日期（截止日 / 举办日）</span>
-          <input v-model="date" type="date" />
+          <span>{{ pick === 'booked' ? '参加日期 *' : '日期（截止日 / 举办日）' }}</span>
+          <input v-model="date" type="date" :required="pick === 'booked'" />
         </label>
         <label class="field field--narrow">
-          <span>时间</span>
-          <input v-model="time" type="time" :disabled="!date" />
+          <span>{{ pick === 'booked' ? '时间 *' : '时间' }}</span>
+          <input v-model="time" type="time" :disabled="!date" :required="pick === 'booked'" />
         </label>
       </div>
       <div class="opts">

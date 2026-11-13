@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onUnmounted, ref } from 'vue'
 import CalendarSubscribe from './CalendarSubscribe.vue'
+import EditDialog from './EditDialog.vue'
 import QuickAdd from './QuickAdd.vue'
 import { dateMeaning, isEventLike, statusLabel } from './config'
 import { go } from './router'
@@ -87,6 +88,20 @@ const mark = (item, status = 'done') =>
     setStatus(st, status)
   })
 
+// 点「已预约」：问一下约在哪天几点（原来的日期是预约截止日，不是参加的日子）
+const booking = ref(null)
+const startBook = (x) => (booking.value = { x, date: '', time: '', place: x.st.place ?? '' })
+const saveBook = async () => {
+  const b = booking.value
+  if (!b.date || !b.time) return
+  const ok = await commit((list) => {
+    const st = list.find((s) => s.id === b.x.sel.id).stages.find((y) => y.id === b.x.st.id)
+    Object.assign(st, { date: b.date, time: b.time, place: b.place.trim() })
+    setStatus(st, 'booked')
+  })
+  if (ok) booking.value = null
+}
+
 const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st) => st.id), result)
 </script>
 
@@ -132,7 +147,7 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
         <div v-if="x.st.date" class="item__actions">
           <a v-if="isUrl(x.st.place)" :href="x.st.place" target="_blank" rel="noopener noreferrer" class="a-btn">打开链接 ↗</a>
           <a v-else-if="isUrl(x.sel.mypage)" :href="x.sel.mypage" target="_blank" rel="noopener noreferrer" class="a-btn">MyPage ↗</a>
-          <button v-if="dateMeaning(x.st) === 'unbooked'" type="button" class="a-btn" :disabled="state.busy" @click="mark(x, 'booked')">已预约</button>
+          <button v-if="dateMeaning(x.st) === 'unbooked'" type="button" class="a-btn" :disabled="state.busy" @click="startBook(x)">已预约</button>
           <template v-if="x.days < 0">
             <button type="button" class="a-btn" :disabled="state.busy" @click="reschedule(x)">改期</button>
             <button type="button" class="a-btn" :disabled="state.busy" @click="mark(x, 'missed')">错过了</button>
@@ -253,6 +268,26 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
     📱 放到手机桌面：iPhone 用 Safari 打开 → 分享按钮 → 「添加到主屏幕」，以后一点就进来。
     <button type="button" class="a-link" @click="hideHomeHint">知道了</button>
   </p>
+
+  <EditDialog :open="!!booking" :title="booking ? `预约好了：${booking.x.company}` : ''" :busy="state.busy" @close="booking = null" @save="saveBook">
+    <template v-if="booking">
+      <p class="hint" style="margin: 0">{{ booking.x.st.name }}：写参加的那天和时间（不是预约截止日）</p>
+      <div class="field-row">
+        <label class="field">
+          <span>日期 *</span>
+          <input v-model="booking.date" type="date" required />
+        </label>
+        <label class="field field--narrow">
+          <span>时间 *</span>
+          <input v-model="booking.time" type="time" required />
+        </label>
+      </div>
+      <label class="field">
+        <span>链接 / 地点（可不填）</span>
+        <input v-model="booking.place" placeholder="Zoom 链接、地址" />
+      </label>
+    </template>
+  </EditDialog>
 </template>
 
 <style scoped>
