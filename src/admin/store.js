@@ -139,7 +139,8 @@ export function nextEvent(sel) {
 export const daysUntil = (day) => Math.round((new Date(`${day}T00:00`) - new Date(`${today()}T00:00`)) / 86400000)
 export const dueLabel = (n) => (n < 0 ? `过了 ${-n} 天` : n === 0 ? '今天' : n === 1 ? '明天' : `还有 ${n} 天`)
 // 紧迫程度：red = 过期 / 今天 / 明天，orange = 3 天内
-export const dueTone = (n) => (n <= 1 ? 'red' : n <= 3 ? 'orange' : '')
+// 过了日子的（past）一律灰掉，不再标红
+export const dueTone = (n) => (n < 0 ? 'past' : n <= 1 ? 'red' : n <= 3 ? 'orange' : '')
 export const shortDate = (day, time) => [day.slice(5).replace('-', '/'), time].filter(Boolean).join(' ')
 
 // 改状态时记下哪天改成了完成 / out / 辞退 / 错过（doneAt），环节列表上显示这一天，原来的日期留在详情里
@@ -206,8 +207,8 @@ export const agenda = computed(() => {
   dated.sort((a, b) => (a.st.date + (a.st.time || '99')).localeCompare(b.st.date + (b.st.time || '99')))
   return { dated, waiting, undated }
 })
-// 要马上处理的：已过期、今天、3 天内
-export const urgentCount = (a) => a.dated.filter((x) => x.days <= 3).length
+// 要马上处理的：今天、3 天内（已过期的灰掉了，不算）
+export const urgentCount = (a) => a.dated.filter((x) => x.days >= 0 && x.days <= 3).length
 
 // ---------- 环节格子上的圆点颜色 ----------
 // pass = 通过/做完（绿）、wait = 做完了在等结果（黄）、now = 下一步（蓝）

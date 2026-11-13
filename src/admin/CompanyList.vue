@@ -102,11 +102,14 @@ const list = computed(() =>
     .map((c) => {
       const sels = selectionsOf(c.id)
       const phase = companyPhase(sels)
-      return { c, sels, phase, over: phase === 'ended', filled: filledCount(c), soon: soonest(sels), lead: lead(sels) }
+      const soon = soonest(sels)
+      // past：下一件事已经过了日子（卡片灰掉，排到这一列最后）
+      return { c, sels, phase, over: phase === 'ended', filled: filledCount(c), soon, past: !!soon && daysUntil(soon.date) < 0, lead: lead(sels) }
     })
     .sort(
       (a, b) =>
         a.over - b.over ||
+        a.past - b.past ||
         (a.soon?.date ?? '9999').localeCompare(b.soon?.date ?? '9999') ||
         rank(a.c.priority) - rank(b.c.priority) ||
         a.c.name.localeCompare(b.c.name, 'ja'),
@@ -180,8 +183,8 @@ const fieldOf = (c, key) => {
         <p v-if="col.hint" class="col__hint">{{ col.hint }}</p>
         <p v-if="!col.items.length && !isFolded(col.key)" class="col__empty">—</p>
         <ul v-show="!isFolded(col.key)" class="col__list">
-          <li v-for="{ c, sels, soon, lead: s } in col.items" :key="c.id">
-            <article class="card" @click="go(`/c/${c.id}`)">
+          <li v-for="{ c, sels, soon, past, lead: s } in col.items" :key="c.id">
+            <article class="card" :class="{ 'card--past': past }" @click="go(`/c/${c.id}`)">
               <div class="card__row">
                 <span class="card__name" :title="c.name">{{ shortName(c.name) }}</span>
                 <span v-if="c.priority" class="tag">{{ c.priority }}</span>

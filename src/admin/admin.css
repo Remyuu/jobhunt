@@ -353,6 +353,21 @@
   color: var(--c-orange);
 }
 
+/* 过了日子：灰字，不再标红 */
+.due--past {
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+/* 下一件事已经过了日子的卡片：整张灰掉 */
+.card--past {
+  background: #f3f1ee;
+}
+
+.card--past > * {
+  filter: grayscale(1);
+}
+
 .urgent {
   color: var(--c-red);
   font-weight: 600;

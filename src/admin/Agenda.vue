@@ -32,10 +32,13 @@ const hideHomeHint = () => {
 
 // 要做的事：两周内的先列出来，更远的收起来
 const allTodo = computed(() => items.value.dated.filter((x) => ['deadline', 'unbooked'].includes(dateMeaning(x.st))))
-const todo = computed(() => [...allTodo.value.filter((x) => x.days <= 14), ...items.value.undated.filter((x) => !isEventLike(x.st))])
+const todo = computed(() =>
+  pastLast([...allTodo.value.filter((x) => x.days <= 14), ...items.value.undated.filter((x) => !isEventLike(x.st))]),
+)
 const later = computed(() => allTodo.value.filter((x) => x.days > 14))
 // 要去的 + 出结果的日子（结果通知只是提醒）
-const going = computed(() => items.value.dated.filter((x) => ['event', 'result'].includes(dateMeaning(x.st))))
+const going = computed(() => pastLast(items.value.dated.filter((x) => ['event', 'result'].includes(dateMeaning(x.st)))))
+const pastCount = computed(() => [...todo.value, ...going.value].filter(isPast).length)
 const unscheduled = computed(() => items.value.undated.filter((x) => isEventLike(x.st)))
 const urgent = computed(() => urgentCount(agenda.value))
 
@@ -48,9 +51,15 @@ const clash = (x) =>
   )
 
 const dateLabel = (day) => `${Number(day.slice(5, 7))}/${Number(day.slice(8))}（${weekday[new Date(`${day}T00:00`).getDay()]}）`
-const tone = (x) => (x.days == null ? '' : x.days <= 1 ? 'red' : x.days <= 3 ? 'orange' : '')
 // 今天的事精确到小时，更有紧迫感
 const now = ref(Date.now())
+// 错过时间的（过了日子，或今天但已过了钟点）：灰掉，排到最后
+function isPast(x) {
+  if (x.days == null) return false
+  return x.days < 0 || (x.days === 0 && !!x.st.time && new Date(`${x.st.date}T${x.st.time}`) < now.value)
+}
+const pastLast = (list) => [...list.filter((x) => !isPast(x)), ...list.filter(isPast)]
+const tone = (x) => (x.days == null ? '' : isPast(x) ? 'past' : x.days <= 1 ? 'red' : x.days <= 3 ? 'orange' : '')
 const timer = setInterval(() => (now.value = Date.now()), 60000)
 onUnmounted(() => clearInterval(timer))
 const dueText = (x) => {
@@ -87,9 +96,10 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
   </div>
   <p class="summary">
     <template v-if="urgent">
-      <b class="urgent">{{ urgent }} 件快到期了</b>（已过期、今天和 3 天内）
+      <b class="urgent">{{ urgent }} 件快到期了</b>（今天和 3 天内）
     </template>
     <template v-else>3 天内没有要赶的事 🎉</template>
+    <span v-if="pastCount" class="summary__past">另有 {{ pastCount }} 件已过时间（灰色的，排在最后）</span>
   </p>
 
   <p v-if="!todo.length && !going.length && !items.waiting.length && !unscheduled.length" class="state">
@@ -252,6 +262,11 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
   color: var(--c-muted);
 }
 
+.summary__past {
+  display: block;
+  font-size: 12px;
+}
+
 .group {
   margin-bottom: 18px;
 }
@@ -309,6 +324,11 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
 /* 左边的色条用内阴影画，不占宽度，和别的卡片对齐 */
 .item--red { border-color: #f1b8b3; box-shadow: inset 4px 0 0 var(--c-red); }
 .item--orange { box-shadow: inset 4px 0 0 #e9a03b; }
+/* 错过时间的：整张灰掉，按钮照常能点（改期、错过了、已提交） */
+.item--past { background: #f3f1ee; box-shadow: inset 4px 0 0 #c9c4bd; }
+.item--past .item__main { filter: grayscale(1); color: var(--c-muted); }
+.item--past .item__name,
+.item--past .item__when b { color: var(--c-muted); }
 .group--muted .item { opacity: 0.85; }
 
 .item__main {
