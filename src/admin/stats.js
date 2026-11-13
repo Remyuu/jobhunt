@@ -1,25 +1,5 @@
-// 概况页用的统计：顶部数字 + 选考漏斗。只读数据，不改任何东西
-import { computed } from 'vue'
-import { dateMeaning } from './config'
-import { OFFER, agenda, companies, progress, selStatus, selections, selectionsOf, waitingStages } from './store'
-
-// ---------- 顶部数字 ----------
-export const headline = computed(() => {
-  const sels = selections.value
-  // 管理中：还没有选考的，或者至少有一条选考没结束的公司
-  const managed = companies.value.filter((c) => {
-    const ss = selectionsOf(c.id)
-    return !ss.length || ss.some((s) => progress(s).state !== 'ended')
-  }).length
-  const deadlines = agenda.value.dated.filter((x) => dateMeaning(x.st) === 'deadline')
-  return {
-    managed,
-    active: sels.filter((s) => selStatus(s) === 'active').length,
-    offer: sels.filter((s) => selStatus(s) === 'offer').length,
-    dueWeek: deadlines.filter((x) => x.days >= 0 && x.days <= 7).length,
-    overdue: deadlines.filter((x) => x.days < 0).length,
-  }
-})
+// 选考漏斗的统计（公司页上的「选考漏斗」用）。只读数据，不改任何东西
+import { OFFER, progress, selections, waitingStages } from './store'
 
 // ---------- 漏斗 ----------
 // 按环节名归类；一个环节可以同时属于几类（「書類選考＋適性検査」「一次面接＋SPI」）

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { companyFields, fieldText, priorities } from './config'
 import { exportExcel } from './exportExcel'
+import Funnel from './Funnel.vue'
 import OutStamp from './OutStamp.vue'
 import { go } from './router'
 import { OFFER, companies, daysUntil, dueLabel, dueTone, filledCount, nextEvent, progress, progressLabel, selStatus, selections, selectionsOf, shortName, stageTone, waitingStages } from './store'
@@ -154,6 +155,9 @@ const fieldOf = (c, key) => {
     只看「{{ tiles.find((t) => t.key === filter).label }}」的公司（{{ list.length }} 家）
     <button type="button" class="a-link" @click="filter = ''">显示全部</button>
   </p>
+
+  <!-- 点了数字卡筛选时先藏起来，免得把列表往下挤 -->
+  <Funnel v-if="!filter" />
 
   <p v-if="!companies.length" class="state">还没有公司。点「＋ 新增选考」加第一家</p>
 
