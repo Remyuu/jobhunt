@@ -72,10 +72,10 @@ const soonest = (sels) =>
 // 面试中、等结果都包含在选考中里；结束了的（out、辞退）在列表最下面的「已结束」里
 const live = (s) => selStatus(s) === 'active'
 const tiles = [
-  { key: 'active', label: '选考中', desc: '正在推进的选考', icon: 'case', match: live },
-  { key: 'interview', label: '面试中', desc: '走到面试这一步', icon: 'chat', match: (s) => live(s) && selPhase(s) === 'interview' && !waitingStages(s).length },
-  { key: 'wait', label: '等结果', desc: '做完了，等通知', icon: 'wait', match: (s) => live(s) && waitingStages(s).length > 0 },
-  { key: 'offer', label: '内定', desc: '拿到的内定', icon: 'star', match: (s) => selStatus(s) === 'offer', optional: true },
+  { key: 'active', label: '选考中', desc: '正在推进的选考', match: live },
+  { key: 'interview', label: '面试中', desc: '走到面试这一步', match: (s) => live(s) && selPhase(s) === 'interview' && !waitingStages(s).length },
+  { key: 'wait', label: '等结果', desc: '做完了，等通知', match: (s) => live(s) && waitingStages(s).length > 0 },
+  { key: 'offer', label: '内定', desc: '拿到的内定', match: (s) => selStatus(s) === 'offer', optional: true },
 ]
 const counts = computed(() => Object.fromEntries(tiles.map((t) => [t.key, selections.value.filter(t.match).length])))
 const filter = ref('')
@@ -144,21 +144,10 @@ const fieldOf = (c, key) => {
       class="tile"
       :class="`tile--${t.key}`"
       :aria-pressed="filter === t.key"
-      :title="filter === t.key ? '再点一下显示全部' : `只看${t.label}的公司`"
+      :title="filter === t.key ? '再点一下显示全部' : `${t.desc}：点一下只看这些公司`"
       @click="pickTile(t.key)"
     >
-      <span class="tile__icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <template v-if="t.icon === 'case'"><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18" /></template>
-          <template v-else-if="t.icon === 'chat'"><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></template>
-          <template v-else-if="t.icon === 'wait'"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9" /></template>
-          <template v-else><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></template>
-        </svg>
-      </span>
-      <span class="tile__num">
-        <b>{{ counts[t.key] }}</b><span class="tile__label">{{ t.label }}</span>
-      </span>
-      <small class="tile__desc">{{ t.desc }}</small>
+      <span class="tile__dot" aria-hidden="true" />{{ t.label }}<b>{{ counts[t.key] }}</b>
     </button>
   </div>
   <p v-if="filter" class="filter-note">
@@ -261,115 +250,78 @@ const fieldOf = (c, key) => {
 </template>
 
 <style scoped>
-/* 状态卡：一行并排，3 张（有内定时 4 张） */
+/* 状态胶囊：一行，点一下只看这一类（和「本選考 / インターン」那种点选一样） */
 .tiles {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 14px;
 }
 
 .tile {
-  --tone: var(--c-ink-soft);
-  display: grid;
-  align-content: start;
-  justify-items: start;
+  --tone: var(--c-muted);
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-  padding: 12px;
+  padding: 6px 14px 6px 12px;
   border: 1px solid var(--c-line);
-  border-radius: 14px;
-  background: #f3f1ee;
+  border-radius: 999px;
+  background: var(--c-white);
   font: inherit;
-  text-align: left;
-  color: var(--c-muted);
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--c-ink-soft);
   cursor: pointer;
 }
 
-.tile__icon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--c-white);
-  color: var(--tone);
-}
-
-.tile__icon svg {
-  width: 18px;
-  height: 18px;
-}
-
-.tile__num {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 6px;
-}
-
-.tile__num b {
-  font-size: 28px;
-  line-height: 1.1;
+.tile b {
+  font-size: 16px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--c-ink);
 }
 
-.tile__label {
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--tone);
+.tile__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
 }
 
-.tile__desc {
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-/* 手机上：数字下面一行写名字，说明文字省掉 */
-@media (max-width: 639px) {
-  .tile__num {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .tile__desc {
-    display: none;
-  }
-}
-
-.tile--active { --tone: var(--c-blue); background: var(--c-blue-bg); }
-.tile--wait { --tone: var(--c-orange); background: var(--c-orange-bg); }
-.tile--offer { --tone: var(--c-green); background: var(--c-green-bg); }
+.tile--active { --tone: var(--c-blue); }
+.tile--wait { --tone: var(--c-orange); }
+.tile--offer { --tone: var(--c-green); }
 
 .tile[aria-pressed='true'] {
   border-color: var(--c-ink);
-  box-shadow: inset 0 0 0 1px var(--c-ink);
+  background: var(--c-ink);
+  color: var(--c-cream);
 }
 
-@media (min-width: 640px) {
+.tile[aria-pressed='true'] b {
+  color: var(--c-white);
+}
+
+/* 很窄的手机（iPhone SE）上收紧一点，三颗放得下一行 */
+@media (max-width: 360px) {
+  .tiles {
+    gap: 6px;
+  }
+
   .tile {
-    gap: 8px;
-    padding: 16px 18px;
-  }
-
-  .tile__icon {
-    width: 40px;
-    height: 40px;
-  }
-
-  .tile__icon svg {
-    width: 22px;
-    height: 22px;
-  }
-
-  .tile__num b {
-    font-size: 36px;
-  }
-
-  .tile__desc {
+    gap: 5px;
+    padding: 5px 10px 5px 9px;
     font-size: 13px;
+  }
+
+  .tile b {
+    font-size: 15px;
+  }
+}
+
+@media (hover: hover) {
+  .tile:hover:not([aria-pressed='true']) {
+    border-color: var(--c-ink-soft);
   }
 }
 
