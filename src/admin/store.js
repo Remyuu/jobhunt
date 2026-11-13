@@ -2,7 +2,7 @@
 // 选考（selections）和企業分析（companies）按 companyId 关联
 import { computed, reactive } from 'vue'
 import { ConflictError, load, saveJobs, saveMemos } from './api'
-import { companyFields, hasResult, stageStatuses, statusLabel } from './config'
+import { companyFields, dateMeaning, hasResult, stageStatuses, statusLabel } from './config'
 
 export const state = reactive({
   snap: null, // { version, selections, companies, memoVersion, memos }
@@ -211,6 +211,28 @@ export const agenda = computed(() => {
   dated.sort((a, b) => (a.st.date + (a.st.time || '99')).localeCompare(b.st.date + (b.st.time || '99')))
   return { dated, waiting, undated }
 })
+// ---------- 月历 ----------
+// 所有写了日期的环节，按日子放进月历。已经做完 / 结束的也留着（回头看哪天做了什么）
+// 不放：选考已结束后面没走到的环节；当前一步过期没做时它后面的环节（和待办一样）
+// tone：done 做完了 / off out·辞退·错过 / past 过了日子还没处理 / deadline 截止·要预约 / event 参加 / result 出结果
+export const calendarItems = computed(() => {
+  const list = []
+  for (const sel of selections.value) {
+    const p = progress(sel)
+    const company = shortName(companyName(sel.companyId))
+    const stuck = p.state === 'active' && p.current.status === 'todo' && p.current.date && daysUntil(p.current.date) < 0
+    sel.stages.forEach((st, i) => {
+      if (!st.date) return
+      const open = ['todo', 'booked'].includes(st.status || 'todo')
+      if (open && (p.state !== 'active' || (stuck && i > p.index))) return
+      const meaning = dateMeaning(st)
+      const tone = st.status === 'done' ? 'done' : !open ? 'off' : daysUntil(st.date) < 0 ? 'past' : meaning === 'unbooked' ? 'deadline' : meaning
+      list.push({ key: `${sel.id}/${st.id}`, sel, st, company, date: st.date, time: st.time ?? '', meaning, tone })
+    })
+  }
+  return list.sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99')))
+})
+
 // 要马上处理的：今天、3 天内（已过期的灰掉了，不算）
 export const urgentCount = (a) => a.dated.filter((x) => x.days >= 0 && x.days <= 3).length
 

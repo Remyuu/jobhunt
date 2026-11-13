@@ -1,0 +1,461 @@
+<script setup>
+// 待办页的「月历」：一个月一页，截止和要去的都放在格子里；点某天，下面列出那天的事
+// 手机上格子太窄，只画小圆点；宽屏直接写「13:00 公司 环节」
+import { computed, ref } from 'vue'
+import QuickAdd from './QuickAdd.vue'
+import { go } from './router'
+import { calendarItems, today } from './store'
+
+const weekday = ['一', '二', '三', '四', '五', '六', '日'] // 周一开头
+const pad = (n) => String(n).padStart(2, '0')
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
+const todayStr = today()
+const selected = ref(todayStr)
+const month = ref(todayStr.slice(0, 7)) // YYYY-MM
+
+const shift = (n) => {
+  const [y, m] = month.value.split('-').map(Number)
+  const d = new Date(y, m - 1 + n, 1)
+  month.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
+}
+const backToToday = () => {
+  month.value = todayStr.slice(0, 7)
+  selected.value = todayStr
+}
+const title = computed(() => {
+  const [y, m] = month.value.split('-').map(Number)
+  return `${y} 年 ${m} 月`
+})
+
+const byDay = computed(() => {
+  const map = {}
+  for (const x of calendarItems.value) (map[x.date] ??= []).push(x)
+  return map
+})
+
+// 6 行 × 7 天，前后补上邻月的日子
+const cells = computed(() => {
+  const [y, m] = month.value.split('-').map(Number)
+  const first = new Date(y, m - 1, 1)
+  const start = new Date(y, m - 1, 1 - ((first.getDay() + 6) % 7))
+  const weeks = new Date(y, m, 0).getDate() + ((first.getDay() + 6) % 7) > 35 ? 6 : 5
+  return Array.from({ length: weeks * 7 }, (_, i) => {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
+    const key = ymd(d)
+    return { key, day: d.getDate(), other: d.getMonth() !== m - 1, items: byDay.value[key] ?? [] }
+  })
+})
+
+const pick = (c) => {
+  selected.value = c.key
+  if (c.other) month.value = c.key.slice(0, 7)
+}
+
+const dayItems = computed(() => byDay.value[selected.value] ?? [])
+const dayTitle = computed(() => {
+  const d = new Date(`${selected.value}T00:00`)
+  return `${d.getMonth() + 1} 月 ${d.getDate()} 日（${'日一二三四五六'[d.getDay()]}）`
+})
+
+const toneLabel = { deadline: '截止', event: '参加', result: '出结果', past: '已过时间', done: '完成', off: '结束' }
+const kindLabel = (x) => (x.tone === 'done' || x.tone === 'off' || x.tone === 'past' ? toneLabel[x.tone] : x.meaning === 'unbooked' ? '要预约' : toneLabel[x.meaning])
+const chip = (x) => [x.time, x.company, x.st.name].filter(Boolean).join(' ')
+const legend = [
+  { tone: 'deadline', label: '截止 / 要预约' },
+  { tone: 'event', label: '参加' },
+  { tone: 'result', label: '出结果' },
+  { tone: 'done', label: '做完了' },
+]
+</script>
+
+<template>
+  <section class="cal">
+    <header class="cal__head">
+      <button type="button" class="cal__nav" aria-label="上个月" @click="shift(-1)">‹</button>
+      <h2 class="cal__title">{{ title }}</h2>
+      <button type="button" class="cal__nav" aria-label="下个月" @click="shift(1)">›</button>
+      <button v-if="month !== todayStr.slice(0, 7) || selected !== todayStr" type="button" class="a-link cal__today" @click="backToToday">回到今天</button>
+    </header>
+
+    <div class="cal__grid" role="grid">
+      <span v-for="w in weekday" :key="w" class="cal__wd" :class="{ 'cal__wd--end': w === '六' || w === '日' }">{{ w }}</span>
+      <button
+        v-for="c in cells"
+        :key="c.key"
+        type="button"
+        class="cell"
+        :class="{ 'is-other': c.other, 'is-today': c.key === todayStr, 'is-picked': c.key === selected, 'is-past': c.key < todayStr }"
+        :aria-label="`${c.key}，${c.items.length} 件`"
+        @click="pick(c)"
+      >
+        <span class="cell__day">{{ c.day }}</span>
+        <!-- 手机：圆点 -->
+        <span v-if="c.items.length" class="cell__dots" aria-hidden="true">
+          <span v-for="x in c.items.slice(0, 4)" :key="x.key" class="dot" :class="`tone--${x.tone}`" />
+        </span>
+        <!-- 宽屏：文字 -->
+        <span class="cell__chips">
+          <span v-for="x in c.items.slice(0, 3)" :key="x.key" class="chip" :class="`tone--${x.tone}`" :title="chip(x)">{{ chip(x) }}</span>
+          <span v-if="c.items.length > 3" class="chip chip--more">还有 {{ c.items.length - 3 }} 件</span>
+        </span>
+      </button>
+    </div>
+
+    <p class="cal__legend">
+      <span v-for="l in legend" :key="l.tone"><span class="dot" :class="`tone--${l.tone}`" />{{ l.label }}</span>
+    </p>
+  </section>
+
+  <section class="day">
+    <div class="day__head">
+      <div>
+        <h3 class="day__title">{{ dayTitle }}</h3>
+        <p class="day__n">{{ dayItems.length ? `${dayItems.length} 件` : '这天没有安排' }}</p>
+      </div>
+      <QuickAdd :key="selected" :day="selected" />
+    </div>
+    <ul v-if="dayItems.length" class="day__list">
+      <li v-for="x in dayItems" :key="x.key">
+        <button type="button" class="ditem" :class="`ditem--${x.tone}`" @click="go(`/s/${x.sel.id}`)">
+          <span class="ditem__bar" :class="`tone--${x.tone}`" aria-hidden="true" />
+          <span class="ditem__time">{{ x.time || '—' }}</span>
+          <span class="ditem__what">
+            <b>{{ x.company }}</b>
+            <span>{{ x.st.name }}</span>
+          </span>
+          <span class="ditem__kind">{{ kindLabel(x) }}</span>
+        </button>
+      </li>
+    </ul>
+  </section>
+</template>
+
+<style scoped>
+.cal {
+  padding: 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+  background: var(--c-white);
+}
+
+.cal__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.cal__title {
+  min-width: 7.5em;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.cal__nav {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--c-ink);
+  cursor: pointer;
+}
+
+.cal__today {
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.cal__wd {
+  padding-bottom: 4px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--c-muted);
+}
+
+.cal__wd--end {
+  color: var(--c-orange);
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 5px 2px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  color: var(--c-ink);
+  cursor: pointer;
+}
+
+.cell__day {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell.is-other {
+  color: #c4bfb8;
+}
+
+.cell.is-past:not(.is-other) .cell__day {
+  color: var(--c-muted);
+}
+
+.cell.is-today .cell__day {
+  background: var(--c-ink);
+  color: var(--c-white);
+  font-weight: 600;
+}
+
+.cell.is-picked {
+  border-color: var(--c-ink);
+  background: #f3f1ee;
+}
+
+.cell__dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+}
+
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.cell__chips {
+  display: none;
+}
+
+/* 颜色：截止橙、参加蓝、出结果绿；做完 / 过时 / 结束都是灰 */
+.tone--deadline { --tone: var(--c-orange); --tone-bg: var(--c-orange-bg); }
+.tone--event { --tone: var(--c-blue); --tone-bg: var(--c-blue-bg); }
+.tone--result { --tone: var(--c-green); --tone-bg: var(--c-green-bg); }
+.tone--done,
+.tone--past,
+.tone--off { --tone: #b3ada5; --tone-bg: #f3f1ee; }
+
+.dot { background: var(--tone); }
+
+.cal__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--c-muted);
+}
+
+.cal__legend .dot {
+  margin-right: 5px;
+}
+
+/* 宽屏：格子变高，写文字 */
+@media (min-width: 640px) {
+  .cal {
+    padding: 16px;
+  }
+
+  .cal__grid {
+    gap: 0;
+    border-top: 1px solid var(--c-line);
+    border-left: 1px solid var(--c-line);
+  }
+
+  .cal__wd {
+    padding: 6px 0;
+    border-right: 1px solid var(--c-line);
+    border-bottom: 1px solid var(--c-line);
+  }
+
+  .cell {
+    align-items: stretch;
+    min-height: 92px;
+    padding: 4px;
+    border: none;
+    border-right: 1px solid var(--c-line);
+    border-bottom: 1px solid var(--c-line);
+    border-radius: 0;
+    text-align: left;
+  }
+
+  .cell__day {
+    width: 22px;
+    height: 22px;
+    font-size: 12px;
+  }
+
+  .cell.is-picked {
+    border: none;
+    border-right: 1px solid var(--c-line);
+    border-bottom: 1px solid var(--c-line);
+    box-shadow: inset 0 0 0 2px var(--c-ink);
+  }
+
+  .cell__dots {
+    display: none;
+  }
+
+  .cell__chips {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .chip {
+    overflow: hidden;
+    padding: 1px 5px;
+    border-left: 3px solid var(--tone);
+    border-radius: 0 4px 4px 0;
+    background: var(--tone-bg);
+    font-size: 11px;
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--c-ink-soft);
+  }
+
+  .chip.tone--done,
+  .chip.tone--off,
+  .chip.tone--past {
+    color: var(--c-muted);
+  }
+
+  .chip.tone--off {
+    text-decoration: line-through;
+  }
+
+  .chip--more {
+    border-left-color: transparent;
+    background: none;
+    color: var(--c-muted);
+  }
+}
+
+/* 选中那天的事 */
+.day {
+  margin-top: 14px;
+}
+
+.day__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.day__title {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.day__n {
+  font-size: 12px;
+  color: var(--c-muted);
+}
+
+.day__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ditem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px 10px 0;
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: var(--c-white);
+  font: inherit;
+  text-align: left;
+  color: var(--c-ink);
+  cursor: pointer;
+}
+
+.ditem__bar {
+  align-self: stretch;
+  width: 4px;
+  margin: -10px 0;
+  background: var(--tone);
+}
+
+.ditem__time {
+  width: 3em;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-ink-soft);
+}
+
+.ditem__what {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.ditem__what b,
+.ditem__what span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ditem__what b {
+  font-size: 14px;
+}
+
+.ditem__what span {
+  font-size: 13px;
+  color: var(--c-ink-soft);
+}
+
+.ditem__kind {
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--c-muted);
+}
+
+.ditem--done,
+.ditem--past,
+.ditem--off {
+  background: #f3f1ee;
+}
+
+.ditem--done .ditem__what,
+.ditem--past .ditem__what,
+.ditem--off .ditem__what {
+  color: var(--c-muted);
+}
+</style>

@@ -1,7 +1,8 @@
 <script setup>
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import CalendarSubscribe from './CalendarSubscribe.vue'
 import EditDialog from './EditDialog.vue'
+import MonthCalendar from './MonthCalendar.vue'
 import QuickAdd from './QuickAdd.vue'
 import { dateMeaning, isEventLike, statusLabel } from './config'
 import { go } from './router'
@@ -22,6 +23,13 @@ const read = (k) => {
   }
 }
 const homeHint = ref(!(matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !read('hideHomeHint'))
+// 列表 / 月历，记在这台设备上
+const view = ref(read('admin.agendaView') === 'month' ? 'month' : 'list')
+watch(view, (v) => {
+  try {
+    localStorage.setItem('admin.agendaView', v)
+  } catch {}
+})
 const hideHomeHint = () => {
   homeHint.value = false
   try {
@@ -107,16 +115,22 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
 
 <template>
   <div class="toolbar">
-    <QuickAdd />
+    <QuickAdd v-if="view === 'list'" />
+    <!-- 月历里「记一件事」在选中那天的下面，默认就记在那天 -->
+    <div class="seg">
+      <button type="button" :aria-pressed="view === 'list'" @click="view = 'list'">☰ 列表</button>
+      <button type="button" :aria-pressed="view === 'month'" @click="view = 'month'">▦ 月历</button>
+    </div>
   </div>
   <p class="summary">
     <template v-if="urgent">
       <b class="urgent">{{ urgent }} 件快到期了</b>（今天和 3 天内）
     </template>
     <template v-else>3 天内没有要赶的事 🎉</template>
-    <span v-if="pastCount" class="summary__past">另有 {{ pastCount }} 件已过时间（灰色的，排在最后）</span>
+    <span v-if="pastCount && view === 'list'" class="summary__past">另有 {{ pastCount }} 件已过时间（灰色的，排在最后）</span>
   </p>
 
+  <template v-if="view === 'list'">
   <p v-if="!todo.length && !going.length && !items.waiting.length && !unscheduled.length" class="state">
     现在没有要做的事。在「公司」里给选考的环节写上日期，就会出现在这里。
   </p>
@@ -262,6 +276,9 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
       </li>
     </ul>
   </details>
+  </template>
+  <MonthCalendar v-else />
+
 
   <CalendarSubscribe />
   <p v-if="homeHint" class="hint" style="margin-top: 12px">
