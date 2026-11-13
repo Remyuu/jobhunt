@@ -22,6 +22,17 @@ watch(view, (v) => {
     localStorage.setItem('admin.companyView', v)
   } catch {}
 })
+// 看板每列可以收起（只留标题和家数），收起了哪几列记在这台设备上；用状态筛选时全部展开
+const folded = ref(new Set(pref('admin.foldedCols', '').split(',').filter(Boolean)))
+const isFolded = (key) => !filter.value && folded.value.has(key)
+const toggleCol = (key) => {
+  const next = new Set(folded.value)
+  next.has(key) ? next.delete(key) : next.add(key)
+  folded.value = next
+  try {
+    localStorage.setItem('admin.foldedCols', [...next].join(','))
+  } catch {}
+}
 const rank = (p) => (priorities.includes(p) ? priorities.indexOf(p) : priorities.length)
 
 const columns = [
@@ -159,11 +170,16 @@ const fieldOf = (c, key) => {
 
   <template v-else-if="view === 'board'">
     <div class="board">
-      <section v-for="col in board" :key="col.key" class="col">
-        <h2 class="col__title">{{ col.title }} <span class="col__n">{{ col.items.length }}</span></h2>
+      <section v-for="col in board" :key="col.key" class="col" :class="{ 'is-folded': isFolded(col.key) }">
+        <h2 class="col__title">
+          <button type="button" class="col__toggle" :aria-expanded="!isFolded(col.key)" @click="toggleCol(col.key)">
+            <span class="col__arrow" aria-hidden="true">{{ isFolded(col.key) ? '▸' : '▾' }}</span>{{ col.title }}
+            <span class="col__n">{{ col.items.length }}</span>
+          </button>
+        </h2>
         <p v-if="col.hint" class="col__hint">{{ col.hint }}</p>
-        <p v-if="!col.items.length" class="col__empty">—</p>
-        <ul class="col__list">
+        <p v-if="!col.items.length && !isFolded(col.key)" class="col__empty">—</p>
+        <ul v-show="!isFolded(col.key)" class="col__list">
           <li v-for="{ c, sels, soon, lead: s } in col.items" :key="c.id">
             <article class="card" @click="go(`/c/${c.id}`)">
               <div class="card__row">
@@ -396,6 +412,36 @@ const fieldOf = (c, key) => {
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 600;
+}
+
+/* 整个标题行都能点：收起 / 展开这一列 */
+.col__toggle {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  width: 100%;
+  margin: -4px 0;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.col__arrow {
+  width: 1.1em;
+  font-size: 13px;
+  color: var(--c-ink-soft);
+}
+
+.col__toggle .col__n {
+  margin-left: 2px;
+}
+
+.col.is-folded .col__hint {
+  margin-bottom: 0;
 }
 
 .col__n {
