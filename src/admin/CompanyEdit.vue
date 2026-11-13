@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import EyeIcon from './EyeIcon.vue'
 import ImageList from './ImageList.vue'
+import More from './More.vue'
 import { companyFields, companySections, eventTypes, legacyLabels, priorities, templates } from './config'
 import { back, go, useLeaveGuard } from './router'
 import { blankCompany, commit, companies, findCompany, selectionsOf, state, today, uid } from './store'
@@ -51,6 +52,15 @@ const legacy = computed(() => Object.keys(form.value.fields).filter((k) => !comp
 
 const addEvent = () => form.value.events.push({ id: uid(), date: today(), type: eventTypes[0], notes: '' })
 const removeEvent = (i) => form.value.events.splice(i, 1)
+
+// 「更多」里已经填了几项：笔记算一项，企業分析每个有内容的项目各算一项，再加记录和图片
+const moreFilled = computed(
+  () =>
+    (form.value.note?.trim() ? 1 : 0) +
+    Object.values(form.value.fields ?? {}).filter((v) => String(v ?? '').trim()).length +
+    (form.value.events?.length ?? 0) +
+    (form.value.images?.length ?? 0),
+)
 
 const duplicate = computed(() => {
   const name = form.value.name.trim()
@@ -118,6 +128,8 @@ const remove = async () => {
       </div>
     </div>
 
+    <!-- 常用的只有名字和志望度；其余收在「更多」里（填过的会自动展开） -->
+    <More label="笔记、企業分析、说明会记录、图片" :filled="moreFilled">
     <label class="field">
       <span>自由笔记（Markdown，可以整篇粘贴：会社について、待遇、技術…）</span>
       <textarea v-model="form.note" rows="6" />
@@ -213,6 +225,7 @@ const remove = async () => {
         <ImageList v-model="form.images" editable />
       </div>
     </details>
+    </More>
 
     <div class="form-foot">
       <button v-if="id" type="button" class="a-danger" :disabled="state.busy" @click="remove">删除公司</button>

@@ -1,9 +1,9 @@
 <script setup>
-// 点环节格子弹出的面板：一下改状态 + 写两句记录；日期、地点、准备这些去「更多」里写
+// 点环节格子弹出的面板：一下改状态、日期 + 写两句记录；形式、地点、准备这些去「更多」里写
 import { computed, ref, watch } from 'vue'
 import EditDialog from './EditDialog.vue'
 import { hasResult } from './config'
-import { commit, findSelection, setStatus, stageDate, state } from './store'
+import { commit, findSelection, setStatus, state } from './store'
 
 const props = defineProps({ selId: { type: String, default: '' }, stageId: { type: String, default: '' } })
 const emit = defineEmits(['close', 'more'])
@@ -28,6 +28,9 @@ const optionOf = (st) => (st.status === 'done' ? (hasResult(st) && !st.passed ? 
 
 const pick = ref('todo')
 const memo = ref('')
+const date = ref('')
+const time = ref('')
+const snapshot = () => [pick.value, memo.value, date.value, time.value].join('\u0000')
 let from = ''
 watch(
   stage,
@@ -35,14 +38,18 @@ watch(
     if (!st || from) return
     pick.value = optionOf(st)
     memo.value = st.memo ?? ''
-    from = pick.value + memo.value
+    date.value = st.date ?? ''
+    time.value = st.time ?? ''
+    from = snapshot()
   },
   { immediate: true },
 )
+// 日期清空了，时间也一起清掉（没有日期的时间没意义）
+watch(date, (d) => d || (time.value = ''))
 const reset = () => (from = '')
 
 const close = () => {
-  if (pick.value + memo.value !== from && !confirm('改的内容还没保存，确定关掉？')) return
+  if (snapshot() !== from && !confirm('改的内容还没保存，确定关掉？')) return
   reset()
   emit('close')
 }
@@ -60,6 +67,10 @@ const save = async () => {
     if (k === 'pass') st.passed = true
     else delete st.passed
     st.memo = memo.value
+    // 日期、时间：只在改了的时候写回，没改的原样不动
+    const t = date.value ? time.value : ''
+    if (date.value !== (st.date ?? '')) st.date = date.value
+    if (t !== (st.time ?? '')) st.time = t
   })
   if (!ok) return
   reset()
@@ -75,7 +86,7 @@ const remove = async () => {
 
 const more = () => {
   const st = stage.value
-  if (pick.value + memo.value !== from && !confirm('这里改的还没保存，先不管它？')) return
+  if (snapshot() !== from && !confirm('这里改的还没保存，先不管它？')) return
   reset()
   emit('more', st)
 }
@@ -84,7 +95,16 @@ const more = () => {
 <template>
   <EditDialog :open="!!stage" :title="stage?.name ?? ''" can-delete :busy="state.busy" @close="close" @save="save" @delete="remove">
     <template v-if="stage">
-      <p v-if="stageDate(stage)" class="when">{{ stage.date ? `${stage.date} ${stage.time ?? ''}` : stageDate(stage) }}</p>
+      <div class="field-row">
+        <label class="field">
+          <span>日期（截止日 / 举办日）</span>
+          <input v-model="date" type="date" />
+        </label>
+        <label class="field field--narrow">
+          <span>时间</span>
+          <input v-model="time" type="time" :disabled="!date" />
+        </label>
+      </div>
       <div class="opts">
         <button
           v-for="o in options"
@@ -102,18 +122,12 @@ const more = () => {
         <span>记录</span>
         <textarea v-model="memo" rows="4" placeholder="面试被问了什么、感觉如何、结果通知…" />
       </label>
-      <button type="button" class="a-link more" @click="more">✎ 日期 / 地点 / 准备 / 图片 ›</button>
+      <button type="button" class="a-link more" @click="more">✎ 形式 / 地点 / 准备 / 图片 ›</button>
     </template>
   </EditDialog>
 </template>
 
 <style scoped>
-.when {
-  margin-top: -8px;
-  font-size: 13px;
-  color: var(--c-muted);
-}
-
 .opts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

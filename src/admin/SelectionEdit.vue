@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
 import ImageList from './ImageList.vue'
+import More from './More.vue'
 import { kinds, stagePresets, templates } from './config'
 import { back, go, useLeaveGuard } from './router'
 import { commit, companies, companyName, ensureCompany, findSelection, state, uid } from './store'
@@ -23,6 +24,11 @@ const form = ref(
       },
 )
 const release = useLeaveGuard(form)
+
+// 「更多」里已经填了几项
+const moreFilled = computed(
+  () => ['course', 'mypage', 'mypageId', 'notes'].filter((k) => String(form.value[k] ?? '').trim()).length + (form.value.images?.length ?? 0),
+)
 
 const isNewCompany = computed(() => {
   const name = form.value.company.trim()
@@ -134,11 +140,6 @@ const remove_ = async () => {
       </div>
     </div>
 
-    <label class="field">
-      <span>職種・コース</span>
-      <input v-model="form.course" placeholder="例：技術職、夏インターン 5days" />
-    </label>
-
     <div class="field">
       <span>选考流程（只放这家有的环节）</span>
       <ol v-if="form.stages.length" class="stages">
@@ -188,6 +189,13 @@ const remove_ = async () => {
       <p class="hint">各环节的日期、状态和面试记录，保存后在详情页里点环节填写</p>
     </div>
 
+    <!-- 常用的只有公司、种类、流程；其余收在「更多」里（填过的会自动展开） -->
+    <More label="职种、MyPage、备注、图片" :filled="moreFilled">
+    <label class="field">
+      <span>職種・コース</span>
+      <input v-model="form.course" placeholder="例：技術職、夏インターン 5days" />
+    </label>
+
     <label class="field">
       <span>MyPage 链接</span>
       <input v-model="form.mypage" type="url" inputmode="url" placeholder="https://" />
@@ -204,6 +212,7 @@ const remove_ = async () => {
       <span>图片（截图、募集要项等）</span>
       <ImageList v-model="form.images" editable />
     </div>
+    </More>
 
     <div class="form-foot">
       <button v-if="id" type="button" class="a-danger" :disabled="state.busy" @click="remove_">删除这条选考</button>

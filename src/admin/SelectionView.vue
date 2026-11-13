@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import EditDialog from './EditDialog.vue'
 import Fold from './Fold.vue'
 import ImageList from './ImageList.vue'
+import More from './More.vue'
 import StageGrid from './StageGrid.vue'
 import StageSheet from './StageSheet.vue'
 import { companyFields, dateMeaning, fieldText, stageStatuses, statusLabel, summaryFields } from './config'
@@ -69,10 +70,16 @@ const updateStage = (stageId, patch) =>
 const editing = ref(null)
 const picked = ref('')
 let editingFrom = ''
-const editStage = (st) => {
+// moreOpen：从格子面板点「形式 / 地点…」进来的，直接展开「更多」
+const moreOpen = ref(false)
+const editStage = (st, open = false) => {
+  moreOpen.value = open
   editing.value = { ...st }
   editingFrom = JSON.stringify(editing.value)
 }
+// 「更多」里已经填了几项
+const stageMoreFilled = (st) =>
+  ['format', 'place', 'prep', 'memo'].filter((k) => String(st[k] ?? '').trim()).length + (st.images?.length ?? 0)
 // 改了没保存就关掉时先问一下
 const closeStage = () => {
   if (JSON.stringify(editing.value) === editingFrom || confirm('改的内容还没保存，确定关掉？')) editing.value = null
@@ -149,7 +156,7 @@ const saveStage = async () => {
       还没设流程。<button type="button" class="a-link" @click="go(`/s/${sel.id}/edit`)">去添加环节</button>
     </p>
     <StageGrid v-else :selection="sel" addable @pick="picked = $event.id" @add="go(`/s/${sel.id}/edit`)" />
-    <StageSheet :sel-id="sel.id" :stage-id="picked" @close="picked = ''" @more="picked = ''; editStage($event)" />
+    <StageSheet :sel-id="sel.id" :stage-id="picked" @close="picked = ''" @more="picked = ''; editStage($event, true)" />
 
     <p v-if="sel.stages?.length" class="section-label">各环节的时间和记录（点名字展开）</p>
     <ol class="timeline">
@@ -237,6 +244,7 @@ const saveStage = async () => {
             </button>
           </div>
         </div>
+        <More label="形式、地点、准备、记录、图片" :filled="stageMoreFilled(editing)" :open="moreOpen">
         <div class="field">
           <span>形式</span>
           <div class="pills">
@@ -267,6 +275,7 @@ const saveStage = async () => {
           <span>图片（截图、通知邮件等）</span>
           <ImageList v-model="editing.images" editable />
         </div>
+        </More>
       </template>
     </EditDialog>
   </template>
