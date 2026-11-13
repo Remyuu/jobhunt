@@ -115,6 +115,18 @@ export function progress(sel) {
 }
 
 // 下一个要处理的事：未开始 / 已预约 且有日期的环节里最早的那个（过期没更新的也算，更要紧）
+export const OFFER = /内々定|内定/
+// 一条选考（不算イベント）现在是什么状态：todo 未开始 / active 选考中 / offer 内定 / out / quit 辞退·错过；'' 不算
+export function selStatus(s) {
+  if (s.kind === 'イベント') return ''
+  const p = progress(s)
+  if (p.state === 'ended') return p.current.status === 'fail' ? 'out' : 'quit'
+  if (s.stages.some((st) => OFFER.test(st.name) && st.status === 'done')) return 'offer'
+  if (p.state === 'finished') return ''
+  if (p.state === 'empty' || !s.stages.some((st) => st.status !== 'todo')) return 'todo'
+  return 'active'
+}
+
 export function nextEvent(sel) {
   if (progress(sel).state !== 'active') return null
   return (

@@ -2,6 +2,7 @@
 //   #/            待办（首页）
 //   #/s           （旧）→ 公司     #/s/<id>   选考详情   #/s/<id>/edit  编辑   #/s/new?company=<id>  新增
 //   #/c           公司（看板/表格）    #/c/<id>   公司详情   #/c/<id>/edit  编辑   #/c/new  新增
+//   #/d           概况（数字 + 选考漏斗）
 //   #/m           备忘            #/m/<id>   查看       #/m/<id>/edit  编辑   #/m/new  新增
 import { onUnmounted, reactive } from 'vue'
 

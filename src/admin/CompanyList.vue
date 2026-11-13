@@ -4,7 +4,7 @@ import { companyFields, fieldText, priorities } from './config'
 import { exportExcel } from './exportExcel'
 import OutStamp from './OutStamp.vue'
 import { go } from './router'
-import { companies, daysUntil, dueLabel, dueTone, filledCount, nextEvent, progress, progressLabel, selections, selectionsOf, shortName, stageTone, waitingStages } from './store'
+import { OFFER, companies, daysUntil, dueLabel, dueTone, filledCount, nextEvent, progress, progressLabel, selStatus, selections, selectionsOf, shortName, stageTone, waitingStages } from './store'
 
 // 「公司」页：一家公司一张卡，按走到哪一步分列（看板），也可以切成表格
 // 阶段是从选考的环节自动算出来的，不用手动拖：环节点了完成，卡片就自己往右走
@@ -32,7 +32,6 @@ const columns = [
 ]
 const order = columns.map((c) => c.key)
 
-const OFFER = /内々定|内定/
 const INTERVIEW = /面接|面談|GD|グループ|最終|最终/
 // 真正的筛选：ES、书类、各种测试（只是「エントリー」「プレエントリー」「申込」那种登记不算）
 const SCREEN = /ES|エントリーシート|書類|テスト|SPI|検査|CAB|玉手箱|TG-WEB|GAB|課題|動画提出|テーマ応募/i
@@ -77,15 +76,6 @@ const tiles = [
   { key: 'out', label: 'out' },
   { key: 'quit', label: '辞退·错过' },
 ]
-function selStatus(s) {
-  if (s.kind === 'イベント') return ''
-  const p = progress(s)
-  if (p.state === 'ended') return p.current.status === 'fail' ? 'out' : 'quit'
-  if (s.stages.some((st) => OFFER.test(st.name) && st.status === 'done')) return 'offer'
-  if (p.state === 'finished') return ''
-  if (p.state === 'empty' || !s.stages.some((st) => st.status !== 'todo')) return 'todo'
-  return 'active'
-}
 const counts = computed(() => {
   const n = Object.fromEntries(tiles.map((t) => [t.key, 0]))
   for (const s of selections.value) if (selStatus(s)) n[selStatus(s)]++

@@ -5,6 +5,7 @@ import Agenda from './Agenda.vue'
 import CompanyEdit from './CompanyEdit.vue'
 import CompanyList from './CompanyList.vue'
 import CompanyView from './CompanyView.vue'
+import Dashboard from './Dashboard.vue'
 import MemoEdit from './MemoEdit.vue'
 import MemoList from './MemoList.vue'
 import MemoView from './MemoView.vue'
@@ -42,12 +43,14 @@ const tabs = [
   { key: 'home', path: '/', label: '待办' },
   { key: 'c', path: '/c', label: '公司' },
   { key: 'm', path: '/m', label: '备忘' },
+  { key: 'd', path: '/d', label: '概况' },
 ]
 
 // 当前页面：[section, id, action]
 const page = computed(() => {
   const [section, id, action] = route.parts
   if (!section) return { is: Agenda }
+  if (section === 'd') return { is: Dashboard }
   if (section === 'm') {
     if (!id) return { is: MemoList }
     if (id === 'new' || action === 'edit') return { is: MemoEdit, props: { id: id === 'new' ? '' : id } }
