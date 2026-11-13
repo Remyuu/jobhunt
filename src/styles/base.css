@@ -8,8 +8,9 @@
   --c-muted: #7a7672;
   --c-line: rgba(17, 17, 17, 0.12);
 
-  --font-serif: 'Playfair Display', 'Noto Serif SC', 'Songti SC', Georgia, serif;
-  --font-sans: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans', system-ui, sans-serif;
+  /* 中文、日文用系统自带的字体（苹方、ヒラギノ、宋体），不从网上下载：CJK 网页字体很大，会拖慢打开速度 */
+  --font-serif: 'Playfair Display', 'Songti SC', 'Hiragino Mincho ProN', 'Noto Serif CJK SC', 'SimSun', Georgia, serif;
+  --font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans CJK SC', 'Microsoft YaHei', system-ui, sans-serif;
 }
 
 *,
