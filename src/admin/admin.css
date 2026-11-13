@@ -472,6 +472,13 @@
   margin-top: 6px;
 }
 
+/* 職種・コース名很长时（「冬季インターンシップ【技術系】…」）在标签里换行，不撑出屏幕 */
+.detail-tags .tag {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .section-label {
   margin: 20px 0 8px;
   font-size: 12px;
