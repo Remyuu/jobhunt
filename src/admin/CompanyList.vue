@@ -68,26 +68,26 @@ const soonest = (sels) =>
     .filter(Boolean)
     .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))[0]
 
-// 顶部的数字卡：按每条选考（不算イベント）的状态数；点一下只看这一类的公司，再点一下取消
+// 顶部的状态卡：数的是选考条数（不算イベント）；点一下只看这一类的公司，再点一下取消
+// 面试中、等结果都包含在选考中里；结束了的（out、辞退）在列表最下面的「已结束」里
+const live = (s) => selStatus(s) === 'active'
 const tiles = [
-  { key: 'todo', label: '未开始' },
-  { key: 'active', label: '选考中' },
-  { key: 'offer', label: '内定' },
-  { key: 'out', label: 'out' },
-  { key: 'quit', label: '辞退·错过' },
+  { key: 'active', label: '选考中', desc: '正在推进的选考', icon: 'case', match: live },
+  { key: 'interview', label: '面试中', desc: '走到面试这一步', icon: 'chat', match: (s) => live(s) && selPhase(s) === 'interview' && !waitingStages(s).length },
+  { key: 'wait', label: '等结果', desc: '做完了，等通知', icon: 'wait', match: (s) => live(s) && waitingStages(s).length > 0 },
+  { key: 'offer', label: '内定', desc: '拿到的内定', icon: 'star', match: (s) => selStatus(s) === 'offer', optional: true },
 ]
-const counts = computed(() => {
-  const n = Object.fromEntries(tiles.map((t) => [t.key, 0]))
-  for (const s of selections.value) if (selStatus(s)) n[selStatus(s)]++
-  return n
-})
+const counts = computed(() => Object.fromEntries(tiles.map((t) => [t.key, selections.value.filter(t.match).length])))
 const filter = ref('')
+// 内定那张有了才显示
+const shownTiles = computed(() => tiles.filter((t) => !t.optional || counts.value[t.key] || filter.value === t.key))
 const pickTile = (k) => (filter.value = filter.value === k ? '' : k)
+const matchOf = (k) => tiles.find((t) => t.key === k).match
 
 const list = computed(() =>
   companies.value
     .filter((c) => !q.value.trim() || c.name.toLowerCase().includes(q.value.trim().toLowerCase()))
-    .filter((c) => !filter.value || selectionsOf(c.id).some((s) => selStatus(s) === filter.value))
+    .filter((c) => !filter.value || selectionsOf(c.id).some(matchOf(filter.value)))
     .map((c) => {
       const sels = selectionsOf(c.id)
       const phase = companyPhase(sels)
@@ -138,16 +138,27 @@ const fieldOf = (c, key) => {
 
   <div v-if="companies.length" class="tiles">
     <button
-      v-for="t in tiles"
+      v-for="t in shownTiles"
       :key="t.key"
       type="button"
       class="tile"
       :class="`tile--${t.key}`"
       :aria-pressed="filter === t.key"
+      :title="filter === t.key ? '再点一下显示全部' : `只看${t.label}的公司`"
       @click="pickTile(t.key)"
     >
-      <b>{{ counts[t.key] }}</b>
-      <span>{{ t.label }}</span>
+      <span class="tile__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <template v-if="t.icon === 'case'"><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18" /></template>
+          <template v-else-if="t.icon === 'chat'"><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></template>
+          <template v-else-if="t.icon === 'wait'"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9" /></template>
+          <template v-else><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></template>
+        </svg>
+      </span>
+      <span class="tile__num">
+        <b>{{ counts[t.key] }}</b><span class="tile__label">{{ t.label }}</span>
+      </span>
+      <small class="tile__desc">{{ t.desc }}</small>
     </button>
   </div>
   <p v-if="filter" class="filter-note">
@@ -190,7 +201,7 @@ const fieldOf = (c, key) => {
       </section>
     </div>
 
-    <details v-if="ended.length" class="ended" :open="['out', 'quit'].includes(filter) || undefined">
+    <details v-if="ended.length" class="ended">
       <summary>已结束（{{ ended.length }}）</summary>
       <ul class="cards">
         <li v-for="{ c, sels } in ended" :key="c.id">
@@ -250,46 +261,116 @@ const fieldOf = (c, key) => {
 </template>
 
 <style scoped>
+/* 状态卡：一行并排，3 张（有内定时 4 张） */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 12px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
 }
 
 .tile {
+  --tone: var(--c-ink-soft);
   display: grid;
-  justify-items: center;
-  gap: 1px;
-  padding: 9px 2px 8px;
-  border: 1px solid transparent;
+  align-content: start;
+  justify-items: start;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--c-line);
   border-radius: 14px;
   background: #f3f1ee;
   font: inherit;
+  text-align: left;
   color: var(--c-muted);
   cursor: pointer;
 }
 
-.tile b {
-  font-size: 22px;
-  line-height: 1.2;
+.tile__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--c-white);
+  color: var(--tone);
+}
+
+.tile__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.tile__num {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+}
+
+.tile__num b {
+  font-size: 28px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
   color: var(--c-ink);
 }
 
-.tile span {
-  font-size: 11px;
+.tile__label {
+  font-size: 14px;
+  font-weight: 600;
   white-space: nowrap;
+  color: var(--tone);
 }
 
-.tile--active { background: var(--c-blue-bg); }
-.tile--active b { color: var(--c-blue); }
-.tile--offer { background: var(--c-green-bg); }
-.tile--offer b { color: var(--c-green); }
-.tile--out { background: var(--c-red-bg); }
-.tile--out b { color: var(--c-red); }
+.tile__desc {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* 手机上：数字下面一行写名字，说明文字省掉 */
+@media (max-width: 639px) {
+  .tile__num {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .tile__desc {
+    display: none;
+  }
+}
+
+.tile--active { --tone: var(--c-blue); background: var(--c-blue-bg); }
+.tile--wait { --tone: var(--c-orange); background: var(--c-orange-bg); }
+.tile--offer { --tone: var(--c-green); background: var(--c-green-bg); }
 
 .tile[aria-pressed='true'] {
   border-color: var(--c-ink);
+  box-shadow: inset 0 0 0 1px var(--c-ink);
+}
+
+@media (min-width: 640px) {
+  .tile {
+    gap: 8px;
+    padding: 16px 18px;
+  }
+
+  .tile__icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .tile__icon svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .tile__num b {
+    font-size: 36px;
+  }
+
+  .tile__desc {
+    font-size: 13px;
+  }
 }
 
 .filter-note {
