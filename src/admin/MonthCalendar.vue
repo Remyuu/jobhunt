@@ -80,16 +80,16 @@ const legend = [
 </script>
 
 <template>
-  <section class="cal">
-    <header class="cal__head">
-      <button type="button" class="cal__nav" aria-label="上个月" @click="shift(-1)">‹</button>
-      <h2 class="cal__title">{{ title }}</h2>
-      <button type="button" class="cal__nav" aria-label="下个月" @click="shift(1)">›</button>
-      <button v-if="month !== todayStr.slice(0, 7) || selected !== todayStr" type="button" class="a-link cal__today" @click="backToToday">回到今天</button>
+  <section class="mcal">
+    <header class="mcal__head">
+      <button type="button" class="mcal__nav" aria-label="上个月" @click="shift(-1)">‹</button>
+      <h2 class="mcal__title">{{ title }}</h2>
+      <button type="button" class="mcal__nav" aria-label="下个月" @click="shift(1)">›</button>
+      <button v-if="month !== todayStr.slice(0, 7) || selected !== todayStr" type="button" class="a-link mcal__today" @click="backToToday">回到今天</button>
     </header>
 
-    <div class="cal__grid" role="grid">
-      <span v-for="w in weekday" :key="w" class="cal__wd" :class="{ 'cal__wd--end': w === '六' || w === '日' }">{{ w }}</span>
+    <div class="mcal__grid" role="grid">
+      <span v-for="w in weekday" :key="w" class="mcal__wd" :class="{ 'mcal__wd--end': w === '六' || w === '日' }">{{ w }}</span>
       <button
         v-for="c in cells"
         :key="c.key"
@@ -112,7 +112,7 @@ const legend = [
       </button>
     </div>
 
-    <p class="cal__legend">
+    <p class="mcal__legend">
       <span v-for="l in legend" :key="l.tone"><span class="dot" :class="`tone--${l.tone}`" />{{ l.label }}</span>
     </p>
   </section>
@@ -148,21 +148,21 @@ const legend = [
 </template>
 
 <style scoped>
-.cal {
+.mcal {
   padding: 12px;
   border: 1px solid var(--c-line);
   border-radius: 14px;
   background: var(--c-white);
 }
 
-.cal__head {
+.mcal__head {
   display: flex;
   align-items: center;
   gap: 6px;
   margin-bottom: 10px;
 }
 
-.cal__title {
+.mcal__title {
   min-width: 7.5em;
   font-family: var(--font-sans);
   font-size: 16px;
@@ -170,7 +170,7 @@ const legend = [
   text-align: center;
 }
 
-.cal__nav {
+.mcal__nav {
   width: 32px;
   height: 32px;
   border: 1px solid var(--c-line);
@@ -183,25 +183,25 @@ const legend = [
   cursor: pointer;
 }
 
-.cal__today {
+.mcal__today {
   margin-left: auto;
   font-size: 13px;
 }
 
-.cal__grid {
+.mcal__grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
 }
 
-.cal__wd {
+.mcal__wd {
   padding-bottom: 4px;
   font-size: 12px;
   text-align: center;
   color: var(--c-muted);
 }
 
-.cal__wd--end {
+.mcal__wd--end {
   color: var(--c-orange);
 }
 
@@ -278,7 +278,7 @@ const legend = [
 
 .dot { background: var(--tone); }
 
-.cal__legend {
+.mcal__legend {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
@@ -287,23 +287,23 @@ const legend = [
   color: var(--c-muted);
 }
 
-.cal__legend .dot {
+.mcal__legend .dot {
   margin-right: 5px;
 }
 
 /* 宽屏：格子变高，写文字 */
 @media (min-width: 640px) {
-  .cal {
+  .mcal {
     padding: 16px;
   }
 
-  .cal__grid {
+  .mcal__grid {
     gap: 0;
     border-top: 1px solid var(--c-line);
     border-left: 1px solid var(--c-line);
   }
 
-  .cal__wd {
+  .mcal__wd {
     padding: 6px 0;
     border-right: 1px solid var(--c-line);
     border-bottom: 1px solid var(--c-line);

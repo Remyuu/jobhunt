@@ -79,7 +79,14 @@ const copy = async () => {
   cursor: pointer;
 }
 
+.cal__head {
+  align-items: baseline;
+  text-align: left;
+}
+
 .cal__head span:last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
   color: var(--c-muted);
   font-size: 13px;
 }
