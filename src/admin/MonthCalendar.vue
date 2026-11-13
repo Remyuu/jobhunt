@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue'
 import CalendarSubscribe from './CalendarSubscribe.vue'
 import QuickAdd from './QuickAdd.vue'
+import StageSheet from './StageSheet.vue'
 import { go } from './router'
 import { calendarItems, today } from './store'
 
@@ -52,6 +53,9 @@ const pick = (c) => {
   selected.value = c.key
   if (c.other) month.value = c.key.slice(0, 7)
 }
+
+// 点那天的某件事：就地打开格子面板（改状态、日期、写记录），不用跳走；「形式 / 地点…」再去选考详情
+const picked = ref(null)
 
 const dayItems = computed(() => byDay.value[selected.value] ?? [])
 const dayTitle = computed(() => {
@@ -118,7 +122,7 @@ const legend = [
     </div>
     <ul v-if="dayItems.length" class="day__list">
       <li v-for="x in dayItems" :key="x.key">
-        <button type="button" class="ditem" :class="`ditem--${x.tone}`" @click="go(`/s/${x.sel.id}`)">
+        <button type="button" class="ditem" :class="`ditem--${x.tone}`" @click="picked = { sel: x.sel.id, stage: x.st.id }">
           <span class="ditem__bar" :class="`tone--${x.tone}`" aria-hidden="true" />
           <span class="ditem__time">{{ x.time || '—' }}</span>
           <span class="ditem__what">
@@ -129,6 +133,7 @@ const legend = [
         </button>
       </li>
     </ul>
+    <StageSheet :sel-id="picked?.sel" :stage-id="picked?.stage" @close="picked = null" @more="go(`/s/${picked.sel}`)" />
   </section>
 
   <!-- 订阅到手机日历（截止和活动自动出现在手机日历里，到点提醒） -->
