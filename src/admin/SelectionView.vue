@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import EditDialog from './EditDialog.vue'
 import Fold from './Fold.vue'
 import ImageList from './ImageList.vue'
+import MemoField from './MemoField.vue'
 import More from './More.vue'
 import StageGrid from './StageGrid.vue'
 import StageSheet from './StageSheet.vue'
@@ -268,10 +269,7 @@ const saveStage = async () => {
           <span>要准备的</span>
           <textarea v-model="editing.prep" :rows="rows(editing.prep, 3)" />
         </label>
-        <label class="field">
-          <span>记录（面试被问了什么、感觉如何、结果通知…）</span>
-          <textarea v-model="editing.memo" :rows="rows(editing.memo, 4)" />
-        </label>
+        <MemoField v-model="editing.memo" label="记录（面试被问了什么、感觉如何、结果通知…）" :rows="rows(editing.memo, 4)" />
         <div class="field">
           <span>图片（截图、通知邮件等）</span>
           <ImageList v-model="editing.images" editable />

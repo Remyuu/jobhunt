@@ -5,6 +5,7 @@ import Agenda from './Agenda.vue'
 import CompanyEdit from './CompanyEdit.vue'
 import CompanyList from './CompanyList.vue'
 import CompanyView from './CompanyView.vue'
+import Experience from './Experience.vue'
 import MemoEdit from './MemoEdit.vue'
 import MonthCalendar from './MonthCalendar.vue'
 import MemoList from './MemoList.vue'
@@ -26,8 +27,8 @@ document.addEventListener('visibilitychange', () => {
 })
 const refresh = () => window.location.reload()
 
-// 选考的页面属于「公司」这个标签
-const tab = computed(() => ({ s: 'c' })[route.parts[0]] ?? route.parts[0] ?? 'home')
+// 选考的页面属于「公司」这个标签，面试经验属于「备忘」
+const tab = computed(() => ({ s: 'c', x: 'm' })[route.parts[0]] ?? route.parts[0] ?? 'home')
 // 详情、编辑页的上一级：编辑 → 详情；选考详情 → 它所属的公司；其他详情 / 新增 → 列表
 const parent = computed(() => {
   const [section, id, action] = route.parts
@@ -51,6 +52,7 @@ const page = computed(() => {
   const [section, id, action] = route.parts
   if (!section) return { is: Agenda }
   if (section === 'cal') return { is: MonthCalendar }
+  if (section === 'x') return { is: Experience }
   if (section === 'm') {
     if (!id) return { is: MemoList }
     if (id === 'new' || action === 'edit') return { is: MemoEdit, props: { id: id === 'new' ? '' : id } }

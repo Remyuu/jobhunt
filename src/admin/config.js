@@ -139,3 +139,11 @@ export const fieldText = (f, value) => (f.unit && /^[\d.,〜~\-\s]+$/.test(value
 export const summaryFields = ['industry', 'startingPay', 'location']
 
 export const eventTypes = ['说明会', 'OB/OG', '座谈会', '面谈', '其他']
+
+// 面试复盘：写在环节「记录」里的几个小标题（Markdown 的 ## 标题），「面试经验」页按这些汇总
+// 不加新字段，记录还是原来那段文字，KV 格式不变
+export const reviewSections = [
+  { key: 'asked', title: '被问了什么' },
+  { key: 'good', title: '答得好的' },
+  { key: 'improve', title: '要改进的' },
+]

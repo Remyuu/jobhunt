@@ -2,6 +2,7 @@
 // 点环节格子弹出的面板：一下改状态、日期 + 写两句记录；形式、地点、准备这些去「更多」里写
 import { computed, ref, watch } from 'vue'
 import EditDialog from './EditDialog.vue'
+import MemoField from './MemoField.vue'
 import { dateMeaning, hasResult } from './config'
 import { commit, findSelection, setStatus, state } from './store'
 
@@ -127,10 +128,7 @@ const more = () => {
           <span class="opt__icon">{{ o.icon }}</span>{{ o.label }}
         </button>
       </div>
-      <label class="field">
-        <span>记录</span>
-        <textarea v-model="memo" rows="4" placeholder="面试被问了什么、感觉如何、结果通知…" />
-      </label>
+      <MemoField v-model="memo" :rows="4" placeholder="面试被问了什么、感觉如何、结果通知…" />
       <button type="button" class="a-link more" @click="more">✎ 形式 / 地点 / 准备 / 图片 ›</button>
     </template>
   </EditDialog>
