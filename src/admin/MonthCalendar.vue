@@ -1,7 +1,7 @@
 <script setup>
 // 「日历」标签页：一个月一页，截止和要去的都放在格子里；点某天，下面列出那天的事
 // 手机上格子太窄，只画小圆点；宽屏直接写「13:00 公司 环节」
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import CalendarSubscribe from './CalendarSubscribe.vue'
 import QuickAdd from './QuickAdd.vue'
 import StageSheet from './StageSheet.vue'
@@ -49,9 +49,14 @@ const cells = computed(() => {
   })
 })
 
-const pick = (c) => {
+// 选了某天：那天的列表在月历下面，小屏手机上会在屏幕外，看不到就滚过去
+const dayBox = ref(null)
+const pick = async (c) => {
   selected.value = c.key
   if (c.other) month.value = c.key.slice(0, 7)
+  await nextTick()
+  const el = dayBox.value
+  if (el && el.getBoundingClientRect().top > innerHeight - 120) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 // 点那天的某件事：就地打开格子面板（改状态、日期、写记录），不用跳走；「形式 / 地点…」再去选考详情
@@ -112,7 +117,7 @@ const legend = [
     </p>
   </section>
 
-  <section class="day">
+  <section ref="dayBox" class="day">
     <div class="day__head">
       <div>
         <h3 class="day__title">{{ dayTitle }}</h3>
@@ -371,6 +376,7 @@ const legend = [
 /* 选中那天的事 */
 .day {
   margin-top: 14px;
+  scroll-margin-top: 110px; /* 滚过来时不被顶部的标题栏挡住 */
 }
 
 .day__head {
