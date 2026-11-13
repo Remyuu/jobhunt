@@ -198,9 +198,13 @@ export const agenda = computed(() => {
     const done = waitingStages(sel)
     if (done.length) waiting.push({ sel, stages: done, since: done.map((st) => st.date).filter(Boolean).sort().pop() ?? '', company, key: sel.id })
     if (p.state !== 'active') continue
-    for (const st of sel.stages) {
+    // 当前这一步是没做的事、而且已经过了日子（例：ES 没交就过了截止）：后面的环节先不列，
+    // 等点了「改期」或「错过了」再说；已预约的活动过了日子不算（可能只是忘了点「已参加」）
+    const stuck = p.current.status === 'todo' && p.current.date && daysUntil(p.current.date) < 0
+    sel.stages.forEach((st, i) => {
+      if (stuck && i > p.index) return
       if (['todo', 'booked'].includes(st.status) && st.date) dated.push({ sel, st, company, key: `${sel.id}/${st.id}`, days: daysUntil(st.date) })
-    }
+    })
     // 还在等结果的，下一步要看结果，不算「还没定日期」
     if (!done.length && p.current.status === 'todo' && !p.current.date) undated.push({ sel, st: p.current, company, key: `${sel.id}/${p.current.id}` })
   }
