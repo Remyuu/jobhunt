@@ -6,6 +6,7 @@ import CompanyEdit from './CompanyEdit.vue'
 import CompanyList from './CompanyList.vue'
 import CompanyView from './CompanyView.vue'
 import MemoEdit from './MemoEdit.vue'
+import MonthCalendar from './MonthCalendar.vue'
 import MemoList from './MemoList.vue'
 import MemoView from './MemoView.vue'
 import SelectionEdit from './SelectionEdit.vue'
@@ -40,6 +41,7 @@ const parent = computed(() => {
 })
 const tabs = [
   { key: 'home', path: '/', label: '待办' },
+  { key: 'cal', path: '/cal', label: '日历' },
   { key: 'c', path: '/c', label: '公司' },
   { key: 'm', path: '/m', label: '备忘' },
 ]
@@ -48,6 +50,7 @@ const tabs = [
 const page = computed(() => {
   const [section, id, action] = route.parts
   if (!section) return { is: Agenda }
+  if (section === 'cal') return { is: MonthCalendar }
   if (section === 'm') {
     if (!id) return { is: MemoList }
     if (id === 'new' || action === 'edit') return { is: MemoEdit, props: { id: id === 'new' ? '' : id } }

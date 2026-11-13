@@ -1,5 +1,5 @@
 <script setup>
-// 待办页的「月历」：一个月一页，截止和要去的都放在格子里；点某天，下面列出那天的事
+// 「日历」标签页：一个月一页，截止和要去的都放在格子里；点某天，下面列出那天的事
 // 手机上格子太窄，只画小圆点；宽屏直接写「13:00 公司 环节」
 import { computed, ref } from 'vue'
 import QuickAdd from './QuickAdd.vue'
