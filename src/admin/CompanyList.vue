@@ -22,9 +22,9 @@ watch(view, (v) => {
     localStorage.setItem('admin.companyView', v)
   } catch {}
 })
-// 看板每列可以收起（只留标题和家数），收起了哪几列记在这台设备上；用状态筛选时全部展开
+// 看板每列可以收起（只留标题和家数），收起了哪几列记在这台设备上；用状态筛选或搜索时全部展开
 const folded = ref(new Set(pref('admin.foldedCols', '').split(',').filter(Boolean)))
-const isFolded = (key) => !filter.value && folded.value.has(key)
+const isFolded = (key) => !filter.value && !q.value.trim() && folded.value.has(key) // 筛选、搜索时都先展开
 const toggleCol = (key) => {
   const next = new Set(folded.value)
   next.has(key) ? next.delete(key) : next.add(key)
@@ -95,9 +95,12 @@ const shownTiles = computed(() => tiles.filter((t) => !t.optional || counts.valu
 const pickTile = (k) => (filter.value = filter.value === k ? '' : k)
 const matchOf = (k) => tiles.find((t) => t.key === k).match
 
+// 搜索范围：公司名、行业、各条选考的職種・コース
+const haystack = (c) => [c.name, c.fields?.industry, ...selectionsOf(c.id).map((s) => s.course)].filter(Boolean).join(' ').toLowerCase()
+
 const list = computed(() =>
   companies.value
-    .filter((c) => !q.value.trim() || c.name.toLowerCase().includes(q.value.trim().toLowerCase()))
+    .filter((c) => !q.value.trim() || haystack(c).includes(q.value.trim().toLowerCase()))
     .filter((c) => !filter.value || selectionsOf(c.id).some(matchOf(filter.value)))
     .map((c) => {
       const sels = selectionsOf(c.id)
@@ -146,7 +149,7 @@ const fieldOf = (c, key) => {
     </div>
   </div>
   <div class="searchbar">
-    <input v-if="companies.length > 5" v-model="q" class="input search" type="search" placeholder="搜索公司" />
+    <input v-if="companies.length > 5" v-model="q" class="input search" type="search" placeholder="搜公司、行业、职种" />
     <button type="button" class="a-link" @click="exportExcel">导出 Excel</button>
   </div>
 
