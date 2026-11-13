@@ -1,0 +1,425 @@
+<script setup>
+import { computed, ref } from 'vue'
+import EditDialog from './EditDialog.vue'
+import Fold from './Fold.vue'
+import ImageList from './ImageList.vue'
+import StageGrid from './StageGrid.vue'
+import StageSheet from './StageSheet.vue'
+import { companyFields, dateMeaning, fieldText, stageStatuses, statusLabel, summaryFields } from './config'
+import { markdown } from './markdown'
+import { go } from './router'
+import { commit, daysUntil, dueLabel, dueTone, findCompany, findSelection, nextEvent, progress, progressLabel, setStatus, settleWaiting, stageDate, state, waitingStages } from './store'
+
+const props = defineProps({ id: { type: String, required: true } })
+
+const sel = computed(() => findSelection(props.id))
+const company = computed(() => sel.value && findCompany(sel.value.companyId))
+const summary = computed(() =>
+  summaryFields
+    .map((k) => companyFields.find((f) => f.key === k))
+    .map((f) => ({ label: f.label, value: company.value?.fields?.[f.key]?.trim() && fieldText(f, company.value.fields[f.key].trim()) }))
+    .filter((x) => x.value),
+)
+const current = computed(() => sel.value && progress(sel.value))
+const next = computed(() => sel.value && nextEvent(sel.value))
+const nextDays = computed(() => next.value && daysUntil(next.value.date))
+const waiting = computed(() => (sel.value ? waitingStages(sel.value) : []))
+const status = computed(() => {
+  if (!sel.value) return ''
+  if (current.value.state === 'empty') return '点「编辑」补上选考流程'
+  const label = progressLabel(sel.value)
+  if (!waiting.value.length) return current.value.state === 'active' ? `下一步：${label}` : label
+  const since = waiting.value.map((st) => st.date).filter(Boolean).sort().pop()
+  return since && daysUntil(since) < 0 ? `${label}（已等 ${-daysUntil(since)} 天）` : label
+})
+const weekday = ['日', '一', '二', '三', '四', '五', '六']
+const dateLabel = (day) => `${Number(day.slice(5, 7))}/${Number(day.slice(8))}（${weekday[new Date(`${day}T00:00`).getDay()]}）`
+const verb = (st) => ({ event: '开始', deadline: '截止', unbooked: '（还没预约）', result: '出结果' })[dateMeaning(st)]
+const copied = ref(false)
+const copyId = async () => {
+  await navigator.clipboard.writeText(sel.value.mypageId)
+  copied.value = true
+  setTimeout(() => (copied.value = false), 1500)
+}
+
+const isUrl = (v) => /^https?:\/\//.test(v ?? '')
+const hasDetail = (st) => st.date || st.time || st.format || st.place || st.prep || st.memo
+
+// 展开的环节；默认展开当前环节
+const open = ref(new Set())
+const isOpen = (st, i) => open.value.has(st.id) || (!open.value.size && current.value?.state === 'active' && i === current.value.index)
+const toggle = (st, i) => {
+  const next = new Set(open.value)
+  if (isOpen(st, i)) {
+    next.delete(st.id)
+    if (!next.size && i === current.value?.index) next.add('_none') // 让默认展开的当前环节也能收起
+  } else next.add(st.id)
+  open.value = next
+}
+
+const updateStage = (stageId, patch) =>
+  commit((selections) => {
+    const st = selections.find((s) => s.id === props.id).stages.find((x) => x.id === stageId)
+    const { status, ...rest } = patch
+    Object.assign(st, rest)
+    if (status) setStatus(st, status)
+  })
+
+// 编辑单个环节的时间、形式、地点、准备、面后记录
+const editing = ref(null)
+const picked = ref('')
+let editingFrom = ''
+const editStage = (st) => {
+  editing.value = { ...st }
+  editingFrom = JSON.stringify(editing.value)
+}
+// 改了没保存就关掉时先问一下
+const closeStage = () => {
+  if (JSON.stringify(editing.value) === editingFrom || confirm('改的内容还没保存，确定关掉？')) editing.value = null
+}
+// 文本框跟着内容变高，长的准备事项不用在小框里滚
+const rows = (text, min) => Math.min(Math.max(min, (text ?? '').split('\n').length + 1), 14)
+const saveStage = async () => {
+  const { id, ...patch } = editing.value
+  if (await updateStage(id, patch)) editing.value = null
+}
+</script>
+
+<template>
+  <p v-if="!sel" class="state">找不到这条选考（可能已经删掉了）</p>
+  <template v-else>
+    <div class="detail-bar">
+      <span />
+      <button type="button" class="a-btn" @click="go(`/s/${sel.id}/edit`)">✎ 编辑</button>
+    </div>
+
+    <h2 class="detail-title">{{ company?.name }}</h2>
+    <div class="detail-tags">
+      <span v-if="sel.kind" class="tag" :class="`tag--${sel.kind}`">{{ sel.kind }}</span>
+      <span v-if="sel.course" class="tag">{{ sel.course }}</span>
+    </div>
+
+    <!-- 下一步：最要紧的一件事放最上面 -->
+    <div v-if="next" class="next" :class="`next--${dueTone(nextDays)}`">
+      <div class="next__text">
+        <span class="next__label">下一步</span>
+        <b>{{ next.name }}</b>
+        <span>{{ dateLabel(next.date) }} {{ next.time }} {{ verb(next) }}</span>
+      </div>
+      <span class="next__side">
+        <span class="due" :class="`due--${dueTone(nextDays)}`">{{ dueLabel(nextDays) }}</span>
+        <a v-if="isUrl(next.place)" :href="next.place" target="_blank" rel="noopener noreferrer" class="a-link">打开链接 ↗</a>
+      </span>
+    </div>
+    <!-- 没有带日期的下一步时，也要一眼看出这条走到哪了 -->
+    <div v-else class="next" :class="{ 'next--muted': current.state !== 'active' && !waiting.length }">
+      <div class="next__text">
+        <span class="next__label">{{ waiting.length ? '现在' : ({ ended: '已结束', finished: '已结束', empty: '还没设流程' }[current.state] ?? '现在') }}</span>
+        <b>{{ status }}</b>
+        <span v-if="current.state === 'active' && !waiting.length">还没定日期</span>
+      </div>
+      <span v-if="waiting.length" class="next__side next__acts">
+        <button type="button" class="a-btn" :disabled="state.busy" @click="settleWaiting(sel.id, waiting.map((st) => st.id), 'pass')">通过</button>
+        <button type="button" class="a-btn" :disabled="state.busy" @click="settleWaiting(sel.id, waiting.map((st) => st.id), 'fail')">out</button>
+      </span>
+    </div>
+
+    <!-- MyPage：每天要登录很多家，ID 一键复制 -->
+    <div v-if="sel.mypage || sel.mypageId" class="mypage">
+      <a v-if="sel.mypage" :href="sel.mypage" target="_blank" rel="noopener noreferrer" class="a-btn">MyPage ↗</a>
+      <button v-if="sel.mypageId" type="button" class="a-btn" @click="copyId">
+        {{ copied ? '已复制' : `复制 ID ${sel.mypageId}` }}
+      </button>
+    </div>
+
+    <!-- 这家公司的企業分析入口 -->
+    <button v-if="company" type="button" class="company-card" @click="go(`/c/${company.id}`)">
+      <span class="company-card__head">
+        <b>{{ company.name }}</b>
+        <span>公司信息 ›</span>
+      </span>
+      <span v-if="company.priority || summary.length" class="company-card__body">
+        {{ [company.priority && `志望度 ${company.priority}`, ...summary.map((x) => `${x.label} ${x.value}`)].filter(Boolean).join(' · ') }}
+      </span>
+      <span v-else class="company-card__body">{{ company.note?.trim() ? '有笔记，点进去看' : '还没填，点进去补充' }}</span>
+    </button>
+
+    <p class="section-label">选考进度（点格子改状态）</p>
+    <p v-if="!sel.stages?.length" class="hint">
+      还没设流程。<button type="button" class="a-link" @click="go(`/s/${sel.id}/edit`)">去添加环节</button>
+    </p>
+    <StageGrid v-else :selection="sel" addable @pick="picked = $event.id" @add="go(`/s/${sel.id}/edit`)" />
+    <StageSheet :sel-id="sel.id" :stage-id="picked" @close="picked = ''" @more="picked = ''; editStage($event)" />
+
+    <p v-if="sel.stages?.length" class="section-label">各环节的时间和记录（点名字展开）</p>
+    <ol class="timeline">
+      <li
+        v-for="(st, i) in sel.stages"
+        :key="st.id"
+        :class="{
+          'is-pass': st.status === 'done',
+          'is-current': current.state === 'active' && i === current.index,
+          'is-ended': current.state === 'ended' && i === current.index,
+        }"
+      >
+        <div class="timeline__row">
+          <button type="button" class="timeline__name" @click="toggle(st, i)">
+            {{ st.name }} <small>{{ isOpen(st, i) ? '▾' : '▸' }}</small>
+          </button>
+          <span class="timeline__date">{{ stageDate(st) }}</span>
+          <span class="tag" :class="`tag--${st.status || 'todo'}`">{{ statusLabel(st.status) }}</span>
+        </div>
+
+        <div v-if="isOpen(st, i)" class="timeline__detail">
+          <dl v-if="hasDetail(st)" class="kv">
+            <template v-if="st.date"><dt>时间</dt><dd>{{ st.date }} {{ st.time }}</dd></template>
+            <template v-if="st.doneAt && st.date"><dt>{{ statusLabel(st.status) }}</dt><dd>{{ st.doneAt }}</dd></template>
+            <template v-if="st.format"><dt>形式</dt><dd>{{ st.format }}</dd></template>
+            <template v-if="st.place">
+              <dt>{{ isUrl(st.place) ? '链接' : '地点' }}</dt>
+              <dd>
+                <a v-if="isUrl(st.place)" :href="st.place" target="_blank" rel="noopener noreferrer" class="a-link">打开 ↗</a>
+                <template v-else>{{ st.place }}</template>
+              </dd>
+            </template>
+            <template v-if="st.prep"><dt>准备</dt><dd class="md" v-html="markdown(st.prep)" /></template>
+            <template v-if="st.memo"><dt>记录</dt><dd class="md" v-html="markdown(st.memo)" /></template>
+          </dl>
+          <p v-else-if="!st.images?.length" class="hint">还没写时间和记录</p>
+          <ImageList :model-value="st.images" />
+          <button type="button" class="a-link" @click="editStage(st)">✎ 写时间 / 地点 / 记录</button>
+        </div>
+      </li>
+    </ol>
+
+    <template v-if="sel.mypage || sel.mypageId || sel.notes || sel.images?.length">
+      <p class="section-label">这条选考的信息</p>
+      <dl class="kv panel">
+        <template v-if="sel.mypage">
+          <dt>MyPage</dt>
+          <dd><a :href="sel.mypage" target="_blank" rel="noopener noreferrer" class="a-link">打开 ↗</a></dd>
+        </template>
+        <template v-if="sel.mypageId"><dt>MyPage ID</dt><dd>{{ sel.mypageId }}</dd></template>
+        <template v-if="sel.notes"><dt>备注</dt><dd><Fold :text="sel.notes" /></dd></template>
+      </dl>
+      <div style="margin-top: 10px"><ImageList :model-value="sel.images" /></div>
+    </template>
+
+    <EditDialog
+      :open="!!editing"
+      :title="editing?.name ?? ''"
+      :busy="state.busy"
+      @close="closeStage"
+      @save="saveStage"
+    >
+      <template v-if="editing">
+        <div class="field-row">
+          <label class="field">
+            <span>日期（截止日 / 举办日）</span>
+            <input v-model="editing.date" type="date" />
+          </label>
+          <label class="field field--narrow">
+            <span>时间</span>
+            <input v-model="editing.time" type="time" />
+          </label>
+        </div>
+        <div class="field">
+          <span>状态</span>
+          <div class="pills">
+            <button
+              v-for="o in stageStatuses"
+              :key="o.key"
+              type="button"
+              :aria-pressed="(editing.status || 'todo') === o.key"
+              @click="editing.status = o.key"
+            >
+              {{ o.label }}
+            </button>
+          </div>
+        </div>
+        <div class="field">
+          <span>形式</span>
+          <div class="pills">
+            <button
+              v-for="f in ['线上', '线下']"
+              :key="f"
+              type="button"
+              :aria-pressed="editing.format === f"
+              @click="editing.format = editing.format === f ? '' : f"
+            >
+              {{ f }}
+            </button>
+          </div>
+        </div>
+        <label class="field">
+          <span>会议链接 / 地点</span>
+          <input v-model="editing.place" placeholder="https://… 或 地址" />
+        </label>
+        <label class="field">
+          <span>要准备的</span>
+          <textarea v-model="editing.prep" :rows="rows(editing.prep, 3)" />
+        </label>
+        <label class="field">
+          <span>记录（面试被问了什么、感觉如何、结果通知…）</span>
+          <textarea v-model="editing.memo" :rows="rows(editing.memo, 4)" />
+        </label>
+        <div class="field">
+          <span>图片（截图、通知邮件等）</span>
+          <ImageList v-model="editing.images" editable />
+        </div>
+      </template>
+    </EditDialog>
+  </template>
+</template>
+
+<style scoped>
+.next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 11px 14px;
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+  background: var(--c-white);
+}
+
+.next--red { border-color: #f1b8b3; background: var(--c-red-bg); }
+.next--orange { border-color: #f5cf98; background: var(--c-orange-bg); }
+.next--muted { color: var(--c-muted); background: transparent; }
+.next__acts { flex-direction: row; gap: 6px; }
+
+.next__text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.next__label {
+  font-size: 12px;
+  color: var(--c-muted);
+}
+
+.next__side {
+  display: grid;
+  flex-shrink: 0;
+  justify-items: end;
+  gap: 4px;
+}
+
+.mypage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.company-card {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 11px 14px;
+  border: 1px solid #c9dbf7;
+  border-radius: 14px;
+  background: var(--c-blue-bg);
+  font: inherit;
+  text-align: left;
+  color: #173c73;
+  cursor: pointer;
+}
+
+.company-card__head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.company-card__head span {
+  font-weight: 600;
+}
+
+.company-card__body {
+  font-size: 13px;
+}
+
+.timeline {
+  margin: 0 0 0 6px;
+  padding: 0 0 0 16px;
+  border-left: 2px solid var(--c-line);
+  list-style: none;
+}
+
+.timeline li {
+  position: relative;
+  padding: 2px 0 10px;
+}
+
+.timeline li::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: -23px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #c4c0bb;
+}
+
+.timeline li.is-pass::before { background: #2e9d55; }
+.timeline li.is-current::before { background: #3b78e7; box-shadow: 0 0 0 3px #d4e3fb; }
+.timeline li.is-ended::before { background: #d94848; }
+
+.timeline__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.timeline__name {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  color: var(--c-ink);
+  cursor: pointer;
+}
+
+.is-current .timeline__name {
+  font-weight: 600;
+}
+
+.timeline__name small {
+  color: var(--c-muted);
+}
+
+.timeline__date {
+  font-size: 12px;
+  color: var(--c-muted);
+}
+
+.timeline__detail {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin: 4px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: var(--c-white);
+}
+
+.timeline__detail .kv {
+  width: 100%;
+  font-size: 13px;
+  grid-template-columns: 5.5em 1fr;
+}
+</style>

@@ -1,0 +1,455 @@
+<script setup>
+import { computed, onUnmounted, ref } from 'vue'
+import CalendarSubscribe from './CalendarSubscribe.vue'
+import QuickAdd from './QuickAdd.vue'
+import { dateMeaning, isEventLike, statusLabel } from './config'
+import { go } from './router'
+import { agenda, commit, daysUntil, setStatus, settleWaiting, state, urgentCount } from './store'
+
+// 首页只回答一件事：接下来我要做什么
+//   ⏰ 要做的事：要自己提交 / 预约的（有截止日的按日期，没写期限的放最后）
+//   📍 要去的：已经约好、那天要参加的说明会和面试
+//   等结果、日程还没定的活动：收起来，要看再点开
+const weekday = ['日', '一', '二', '三', '四', '五', '六']
+const isUrl = (v) => /^https?:\/\//.test(v ?? '')
+const items = agenda
+const read = (k) => {
+  try {
+    return localStorage.getItem(k)
+  } catch {
+    return null
+  }
+}
+const homeHint = ref(!(matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !read('hideHomeHint'))
+const hideHomeHint = () => {
+  homeHint.value = false
+  try {
+    localStorage.setItem('hideHomeHint', '1')
+  } catch {
+    // 无痕模式存不了就算了
+  }
+}
+
+// 要做的事：两周内的先列出来，更远的收起来
+const allTodo = computed(() => items.value.dated.filter((x) => ['deadline', 'unbooked'].includes(dateMeaning(x.st))))
+const todo = computed(() => [...allTodo.value.filter((x) => x.days <= 14), ...items.value.undated.filter((x) => !isEventLike(x.st))])
+const later = computed(() => allTodo.value.filter((x) => x.days > 14))
+// 要去的 + 出结果的日子（结果通知只是提醒）
+const going = computed(() => items.value.dated.filter((x) => ['event', 'result'].includes(dateMeaning(x.st))))
+const unscheduled = computed(() => items.value.undated.filter((x) => isEventLike(x.st)))
+const urgent = computed(() => urgentCount(agenda.value))
+
+// 撞期：同一天里有时间的事，前后相差不到 2 小时
+const minutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+const clash = (x) =>
+  !!x.st.time &&
+  items.value.dated.some(
+    (y) => y !== x && y.st.date === x.st.date && y.st.time && Math.abs(minutes(y.st.time) - minutes(x.st.time)) < 120,
+  )
+
+const dateLabel = (day) => `${Number(day.slice(5, 7))}/${Number(day.slice(8))}（${weekday[new Date(`${day}T00:00`).getDay()]}）`
+const tone = (x) => (x.days == null ? '' : x.days <= 1 ? 'red' : x.days <= 3 ? 'orange' : '')
+// 今天的事精确到小时，更有紧迫感
+const now = ref(Date.now())
+const timer = setInterval(() => (now.value = Date.now()), 60000)
+onUnmounted(() => clearInterval(timer))
+const dueText = (x) => {
+  const d = x.days
+  if (d === 0 && x.st.time) {
+    const mins = Math.round((new Date(`${x.st.date}T${x.st.time}`) - now.value) / 60000)
+    if (mins < 0) return '已过时间'
+    return mins < 60 ? `还剩 ${mins} 分钟` : `还剩 ${Math.floor(mins / 60)} 小时`
+  }
+  return d < 0 ? `过了 ${-d} 天` : d === 0 ? '今天' : d === 1 ? '明天' : `还有 ${d} 天`
+}
+const verb = (st) => ({ event: '开始', deadline: '截止', unbooked: '前要预约', result: '出结果' })[dateMeaning(st)]
+const firstLine = (text) => (text ?? '').replace(/^[-*]\s*(\[[ x]\]\s*)?/gm, '').replace(/\*\*/g, '').split('\n')[0]
+
+// 过期没去成：清掉日期放回「未开始」，等有了新日期再填
+const reschedule = (item) =>
+  commit((list) => {
+    const st = list.find((s) => s.id === item.sel.id).stages.find((x) => x.id === item.st.id)
+    Object.assign(st, { status: 'todo', date: '', time: '' })
+  })
+
+const mark = (item, status = 'done') =>
+  commit((list) => {
+    const st = list.find((s) => s.id === item.sel.id).stages.find((x) => x.id === item.st.id)
+    setStatus(st, status)
+  })
+
+const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st) => st.id), result)
+</script>
+
+<template>
+  <div class="toolbar">
+    <QuickAdd />
+  </div>
+  <p class="summary">
+    <template v-if="urgent">
+      <b class="urgent">{{ urgent }} 件快到期了</b>（已过期、今天和 3 天内）
+    </template>
+    <template v-else>3 天内没有要赶的事 🎉</template>
+  </p>
+
+  <p v-if="!todo.length && !going.length && !items.waiting.length && !unscheduled.length" class="state">
+    现在没有要做的事。在「公司」里给选考的环节写上日期，就会出现在这里。
+  </p>
+
+  <section v-if="todo.length || later.length" class="group">
+    <h2 class="group__title">⏰ 要做的事 <span class="group__n">{{ todo.length + later.length }}</span></h2>
+    <p class="group__hint">ES、Web 测试、预约说明会这类要自己动手的，按截止日期排</p>
+    <ul class="items">
+      <li v-for="x in todo" :key="x.key" class="item" :class="`item--${tone(x)}`">
+        <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
+          <span class="item__when">
+            <template v-if="x.st.date">
+              <b>{{ dateLabel(x.st.date) }}</b>
+              <span>{{ x.st.time ? `${x.st.time} ${verb(x.st)}` : verb(x.st) }}</span>
+            </template>
+            <span v-else>没写期限</span>
+          </span>
+          <span class="item__what">
+            <span class="item__name">{{ x.company }}</span>
+            <span class="item__stage">{{ x.st.name }}</span>
+            <span class="item__sub">
+              <span class="tag" :class="`tag--${x.sel.kind}`">{{ x.sel.kind }}</span>
+              <span v-if="!x.st.date && x.st.prep" class="item__prep">{{ firstLine(x.st.prep) }}</span>
+            </span>
+          </span>
+          <span class="item__due">{{ x.st.date ? dueText(x) : '›' }}</span>
+        </button>
+        <div v-if="x.st.date" class="item__actions">
+          <a v-if="isUrl(x.st.place)" :href="x.st.place" target="_blank" rel="noopener noreferrer" class="a-btn">打开链接 ↗</a>
+          <a v-else-if="isUrl(x.sel.mypage)" :href="x.sel.mypage" target="_blank" rel="noopener noreferrer" class="a-btn">MyPage ↗</a>
+          <button v-if="dateMeaning(x.st) === 'unbooked'" type="button" class="a-btn" :disabled="state.busy" @click="mark(x, 'booked')">已预约</button>
+          <template v-if="x.days < 0">
+            <button type="button" class="a-btn" :disabled="state.busy" @click="reschedule(x)">改期</button>
+            <button type="button" class="a-btn" :disabled="state.busy" @click="mark(x, 'missed')">错过了</button>
+          </template>
+          <button v-if="dateMeaning(x.st) === 'deadline'" type="button" class="a-btn" :disabled="state.busy" @click="mark(x)">✓ 已提交</button>
+        </div>
+      </li>
+    </ul>
+  </section>
+
+  <details v-if="later.length" class="fold-group">
+    <summary>⏰ 两周以后才截止的（{{ later.length }}）</summary>
+    <ul class="items">
+      <li v-for="x in later" :key="x.key" class="item">
+        <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
+          <span class="item__when">
+            <b>{{ dateLabel(x.st.date) }}</b>
+            <span>{{ x.st.time ? `${x.st.time} ${verb(x.st)}` : verb(x.st) }}</span>
+          </span>
+          <span class="item__what">
+            <span class="item__name">{{ x.company }}</span>
+            <span class="item__stage">{{ x.st.name }}</span>
+            <span class="item__sub"><span class="tag" :class="`tag--${x.sel.kind}`">{{ x.sel.kind }}</span></span>
+          </span>
+          <span class="item__due">{{ dueText(x) }}</span>
+        </button>
+      </li>
+    </ul>
+  </details>
+
+  <section v-if="going.length" class="group">
+    <h2 class="group__title">📍 要去的 <span class="group__n">{{ going.length }}</span></h2>
+    <p class="group__hint">已经约好的说明会、面试，到点参加；出结果的日子也列在这</p>
+    <ul class="items">
+      <li v-for="x in going" :key="x.key" class="item" :class="`item--${tone(x)}`">
+        <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
+          <span class="item__when">
+            <b>{{ dateLabel(x.st.date) }}</b>
+            <span>{{ dateMeaning(x.st) === 'result' ? '出结果' : x.st.time ? `${x.st.time} 开始` : '时间未定' }}</span>
+          </span>
+          <span class="item__what">
+            <span class="item__name">{{ x.company }}</span>
+            <span class="item__stage">{{ x.st.name }}</span>
+            <span class="item__sub">
+              <span class="tag" :class="`tag--${x.sel.kind}`">{{ x.sel.kind }}</span>
+              <span v-if="x.st.format">{{ x.st.format }}</span>
+              <span v-if="clash(x)" class="clash">⚠️ 同一天时间挨得很近</span>
+            </span>
+          </span>
+          <span class="item__due">{{ dueText(x) }}</span>
+        </button>
+        <div class="item__actions">
+          <a v-if="isUrl(x.st.place)" :href="x.st.place" target="_blank" rel="noopener noreferrer" class="a-btn">打开链接 ↗</a>
+          <a v-else-if="isUrl(x.sel.mypage)" :href="x.sel.mypage" target="_blank" rel="noopener noreferrer" class="a-btn">MyPage ↗</a>
+          <template v-if="dateMeaning(x.st) === 'result'">
+            <button v-if="x.days <= 0" type="button" class="a-btn" :disabled="state.busy" @click="mark(x)">✓ 收到结果了</button>
+          </template>
+          <template v-else>
+            <template v-if="x.days < 0">
+              <button type="button" class="a-btn" :disabled="state.busy" @click="reschedule(x)">改期</button>
+              <button type="button" class="a-btn" :disabled="state.busy" @click="mark(x, 'missed')">没去成</button>
+            </template>
+            <button v-if="x.days <= 0" type="button" class="a-btn" :disabled="state.busy" @click="mark(x)">✓ 已参加</button>
+          </template>
+        </div>
+      </li>
+    </ul>
+  </section>
+
+  <details v-if="items.waiting.length" class="fold-group">
+    <summary>⏳ 做完了，等结果（{{ items.waiting.length }}）</summary>
+    <ul class="items">
+      <li v-for="x in items.waiting" :key="x.key" class="item">
+        <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
+          <span class="item__what">
+            <span class="item__name">{{ x.company }}</span>
+            <span class="item__stage">{{ x.stages.map((st) => st.name).join(' · ') }}</span>
+            <span class="item__sub">
+              <span class="tag" :class="`tag--${x.sel.kind}`">{{ x.sel.kind }}</span>
+              <template v-if="x.since">
+                {{ dateLabel(x.since) }}
+                <span v-if="-daysUntil(x.since) > 0" :class="{ stale: -daysUntil(x.since) >= 14 }">
+                  · 已等 {{ -daysUntil(x.since) }} 天{{ -daysUntil(x.since) >= 14 ? '，可能没下文了' : '' }}
+                </span>
+              </template>
+            </span>
+          </span>
+        </button>
+        <div class="item__actions">
+          <button type="button" class="a-btn" :disabled="state.busy" @click="settle(x, 'pass')">通过</button>
+          <button type="button" class="a-btn" :disabled="state.busy" @click="settle(x, 'fail')">out</button>
+        </div>
+      </li>
+    </ul>
+  </details>
+
+  <details v-if="unscheduled.length" class="fold-group">
+    <summary>🗓 日程还没定的活动 / 面试（{{ unscheduled.length }}）</summary>
+    <ul class="items">
+      <li v-for="x in unscheduled" :key="x.key" class="item">
+        <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
+          <span class="item__what">
+            <span class="item__name">{{ x.company }}</span>
+            <span class="item__stage">{{ x.st.name }}</span>
+            <span class="item__sub">
+              <span class="tag" :class="`tag--${x.sel.kind}`">{{ x.sel.kind }}</span>
+              <span v-if="x.st.prep" class="item__prep">{{ firstLine(x.st.prep) }}</span>
+            </span>
+          </span>
+          <span class="item__due">›</span>
+        </button>
+      </li>
+    </ul>
+  </details>
+
+  <CalendarSubscribe />
+  <p v-if="homeHint" class="hint" style="margin-top: 12px">
+    📱 放到手机桌面：iPhone 用 Safari 打开 → 分享按钮 → 「添加到主屏幕」，以后一点就进来。
+    <button type="button" class="a-link" @click="hideHomeHint">知道了</button>
+  </p>
+</template>
+
+<style scoped>
+.summary {
+  margin-bottom: 14px;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.group {
+  margin-bottom: 18px;
+}
+
+.stale {
+  color: var(--c-orange);
+}
+
+.clash {
+  color: var(--c-red);
+  font-weight: 600;
+}
+
+.group__n {
+  margin-left: 4px;
+  font-weight: 400;
+}
+
+.group__title {
+  margin-bottom: 8px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-muted);
+}
+
+.group--red .group__n {
+  margin-left: 4px;
+  font-weight: 400;
+}
+
+.group__title { color: var(--c-red); }
+.group--orange .group__n {
+  margin-left: 4px;
+  font-weight: 400;
+}
+
+.group__title { color: var(--c-orange); }
+
+.items {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+  background: var(--c-white);
+  overflow: hidden;
+}
+
+/* 左边的色条用内阴影画，不占宽度，和别的卡片对齐 */
+.item--red { border-color: #f1b8b3; box-shadow: inset 4px 0 0 var(--c-red); }
+.item--orange { box-shadow: inset 4px 0 0 #e9a03b; }
+.group--muted .item { opacity: 0.85; }
+
+.item__main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--c-ink);
+  cursor: pointer;
+}
+
+/* 日期列固定宽，每张卡片的公司名都从同一条竖线开始 */
+.item__when {
+  display: grid;
+  flex-shrink: 0;
+  width: 84px;
+  font-size: 12px;
+  color: var(--c-muted);
+}
+
+.item__when b {
+  font-size: 14px;
+  color: var(--c-ink);
+}
+
+.item__what {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* 长的提示文字省略，不把整条撑宽 */
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.item__name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item__stage {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--c-muted);
+}
+
+.item__prep {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.item__due {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-muted);
+}
+
+.item--red .item__due { color: var(--c-red); }
+.item--orange .item__due { color: var(--c-orange); }
+
+/* 收起来的分组：等结果、日程还没定 */
+.fold-group {
+  margin-bottom: 14px;
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+  background: var(--c-white);
+}
+
+.fold-group > summary {
+  padding: 11px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--c-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.fold-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold-group > summary::after {
+  content: ' ▾';
+}
+
+.fold-group[open] > summary::after {
+  content: ' ▴';
+}
+
+.fold-group .items {
+  padding: 0 10px 10px;
+}
+
+.group__hint {
+  margin: -4px 0 8px;
+  font-size: 12px;
+  color: var(--c-muted);
+}
+
+.item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 14px 10px;
+}
+
+/* 宽屏：按钮放到同一行右边 */
+@media (min-width: 720px) {
+  .item {
+    display: flex;
+    align-items: center;
+  }
+
+  .item__main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .item__actions {
+    flex-shrink: 0;
+    padding: 0 14px 0 0;
+  }
+}
+</style>

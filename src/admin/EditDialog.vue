@@ -1,0 +1,152 @@
+<script setup>
+import { nextTick, ref, watch } from 'vue'
+
+const props = defineProps({
+  open: { type: Boolean, default: false },
+  title: { type: String, default: '' },
+  canDelete: { type: Boolean, default: false },
+  busy: { type: Boolean, default: false },
+})
+const emit = defineEmits(['close', 'save', 'delete'])
+
+const dialog = ref(null)
+
+watch(
+  () => props.open,
+  async (open) => {
+    await nextTick()
+    const el = dialog.value
+    if (!el) return
+    if (open && !el.open) el.showModal()
+    if (!open && el.open) el.close()
+    document.documentElement.style.overflow = open ? 'hidden' : ''
+  },
+)
+
+const onClick = (e) => {
+  if (e.target === dialog.value) emit('close')
+}
+</script>
+
+<template>
+  <dialog ref="dialog" class="sheet" @click="onClick" @cancel.prevent="emit('close')">
+    <form v-if="open" class="sheet__card" @submit.prevent="emit('save')">
+      <header class="sheet__head">
+        <h2 class="sheet__title">{{ title }}</h2>
+        <button type="button" class="sheet__close" aria-label="关闭" @click="emit('close')">×</button>
+      </header>
+
+      <div class="sheet__body">
+        <slot />
+      </div>
+
+      <footer class="sheet__foot">
+        <button v-if="canDelete" type="button" class="sheet__delete" :disabled="busy" @click="emit('delete')">删除</button>
+        <button type="submit" class="btn btn--solid sheet__save" :disabled="busy">{{ busy ? '保存中…' : '保存' }}</button>
+      </footer>
+    </form>
+  </dialog>
+</template>
+
+<style scoped>
+.sheet {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 0;
+  border: none;
+  border-radius: 24px;
+  background: transparent;
+  color: var(--c-ink);
+  overflow: visible;
+}
+
+.sheet::backdrop {
+  background: rgba(17, 17, 17, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.sheet__card {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 48px);
+  background: var(--c-white);
+  border-radius: 24px;
+}
+
+.sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 24px 12px;
+}
+
+.sheet__title {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.sheet__close {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--c-line);
+  border-radius: 50%;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--c-ink);
+  cursor: pointer;
+}
+
+.sheet__body {
+  display: grid;
+  gap: 14px;
+  padding: 8px 24px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet__foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 24px 22px;
+  border-top: 1px solid var(--c-line);
+}
+
+.sheet__save {
+  margin-left: auto;
+  padding: 10px 28px;
+}
+
+.sheet__save:disabled {
+  opacity: 0.5;
+}
+
+.sheet__delete {
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: #b42318;
+  cursor: pointer;
+}
+
+/* 手机上贴底显示，方便单手操作 */
+@media (max-width: 560px) {
+  .sheet {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0;
+    border-radius: 24px 24px 0 0;
+  }
+
+  .sheet__card {
+    max-height: 92dvh;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+</style>

@@ -1,0 +1,41 @@
+// 与 worker/index.js 的 /api/admin/* 通信；返回的都是完整快照 { version, selections, companies, memoVersion, memos }
+// 版本号不一致（别的设备上改过）时服务器返回 409 和最新快照
+export class ConflictError extends Error {
+  constructor(snapshot) {
+    super('conflict')
+    this.snapshot = snapshot
+  }
+}
+
+// Access 登录过期时请求会被重定向到登录页（跨域，fetch 直接失败）或返回 401
+const send = async (url, init) => {
+  // 登录过期时会被跳转到 Access 登录页（跨域），fetch 直接抛 TypeError
+  const res = await fetch(url, { cache: 'no-store', ...init }).catch(() => {
+    throw new Error('unauthorized')
+  })
+  if (res.status === 401 || res.redirected) throw new Error('unauthorized')
+  const body = await res.json().catch(() => ({}))
+  if (res.status === 409) throw new ConflictError(body)
+  if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`)
+  return body
+}
+
+const jsonInit = (method, body) => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+export const load = () => send('/api/admin/data')
+
+export const saveJobs = (version, selections, companies) =>
+  send('/api/admin/data', jsonInit('PUT', { version, selections, companies }))
+
+export const saveMemos = (version, memos) => send('/api/admin/memos', jsonInit('PUT', { version, memos }))
+
+// 图片：上传本体，记录里只存返回的 id
+export const uploadImage = (blob) => send('/api/admin/images', { method: 'POST', headers: { 'Content-Type': blob.type }, body: blob })
+export const imageUrl = (id) => `/api/admin/images/${id}`
+
+// 日历订阅 token；rotate = 重新生成（旧链接失效）
+export const calToken = (rotate = false) => send('/api/admin/cal', rotate ? { method: 'POST' } : {})
