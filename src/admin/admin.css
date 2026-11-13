@@ -690,3 +690,29 @@
     column-gap: 16px;
   }
 }
+
+/* 手机上：文字链接、折叠标题这些小按钮，点击范围往外扩一圈（看起来不变，只是更好点中） */
+@media (pointer: coarse) {
+  .a-link,
+  .fold__btn,
+  .col__toggle,
+  .ended > summary,
+  .sel__head {
+    position: relative;
+  }
+
+  .a-link::after,
+  .fold__btn::after {
+    content: '';
+    position: absolute;
+    inset: -9px -6px;
+  }
+
+  .col__toggle::after,
+  .ended > summary::after,
+  .sel__head::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
+  }
+}
