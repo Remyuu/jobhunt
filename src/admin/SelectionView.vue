@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import EditDialog from './EditDialog.vue'
 import Fold from './Fold.vue'
 import ImageList from './ImageList.vue'
+import PassDialog from './PassDialog.vue'
 import MemoField from './MemoField.vue'
 import More from './More.vue'
 import StageGrid from './StageGrid.vue'
@@ -10,7 +11,7 @@ import StageSheet from './StageSheet.vue'
 import { companyFields, dateMeaning, fieldText, stageStatuses, statusLabel, summaryFields } from './config'
 import { markdown } from './markdown'
 import { go } from './router'
-import { commit, daysUntil, dueLabel, dueTone, findCompany, findSelection, nextEvent, progress, progressLabel, setStatus, settleWaiting, stageDate, state, waitingStages } from './store'
+import { commit, daysUntil, uid, dueLabel, dueTone, findCompany, findSelection, nextEvent, progress, progressLabel, setStatus, settleWaiting, stageDate, state, waitingStages } from './store'
 
 const props = defineProps({ id: { type: String, required: true } })
 
@@ -58,6 +59,31 @@ const toggle = (st, i) => {
   } else next.add(st.id)
   open.value = next
 }
+
+// 环节右边的小标签：做完了还在等结果的写「等结果」，收到通过的写「通过」，不再都叫「完成」
+const stageTag = (st) => {
+  if (st.status === 'done' && waiting.value.includes(st)) return { cls: 'wait', text: '已交·等结果' }
+  if (st.status === 'done' && st.passed) return { cls: 'done', text: '通过' }
+  return { cls: st.status || 'todo', text: statusLabel(st.status) }
+}
+
+// 通过：弹出小面板顺手填下一关
+const passing = ref(null)
+
+// 面接轮数事先不知道：在最终面接（或内定）前面再插一轮
+const NUM = ['一', '二', '三', '四', '五', '六', '七', '八']
+const hasInterview = computed(() => sel.value?.stages?.some((st) => /面接/.test(st.name)))
+const addRound = () =>
+  commit((selections) => {
+    const stages = selections.find((s) => s.id === props.id).stages
+    // 接着现在最大的那一轮往下数（「人事面談 → 二次面接」这种也不会重名）
+    const max = Math.max(0, ...stages.map((st) => NUM.indexOf(st.name.match(/^([一二三四五六七八])次面接/)?.[1]) + 1))
+    const name = `${NUM[Math.min(max, NUM.length - 1)]}次面接`
+    let at = stages.findIndex((st) => /最终|最終/.test(st.name))
+    if (at < 0) at = stages.findIndex((st) => /内々定|内定/.test(st.name))
+    if (at < 0) at = stages.length
+    stages.splice(at, 0, { id: uid(), name, status: 'todo', date: '', time: '', format: '', place: '', prep: '', memo: '' })
+  })
 
 const updateStage = (stageId, patch) =>
   commit((selections) => {
@@ -128,7 +154,7 @@ const saveStage = async () => {
         <span v-if="current.state === 'active' && !waiting.length">还没定日期</span>
       </div>
       <span v-if="waiting.length" class="next__side next__acts">
-        <button type="button" class="a-btn" :disabled="state.busy" @click="settleWaiting(sel.id, waiting.map((st) => st.id), 'pass')">通过</button>
+        <button type="button" class="a-btn" :disabled="state.busy" @click="passing = { selId: sel.id, stageIds: waiting.map((st) => st.id) }">通过</button>
         <button type="button" class="a-btn" :disabled="state.busy" @click="settleWaiting(sel.id, waiting.map((st) => st.id), 'fail')">out</button>
       </span>
     </div>
@@ -158,6 +184,7 @@ const saveStage = async () => {
       还没设流程。<button type="button" class="a-link" @click="go(`/s/${sel.id}/edit`)">去添加环节</button>
     </p>
     <StageGrid v-else :selection="sel" addable @pick="picked = $event.id" @add="go(`/s/${sel.id}/edit`)" />
+    <button v-if="hasInterview" type="button" class="a-link add-round" :disabled="state.busy" @click="addRound">＋ 再加一轮面接</button>
     <StageSheet :sel-id="sel.id" :stage-id="picked" @close="picked = ''" @more="picked = ''; editStage($event, true)" />
 
     <p v-if="sel.stages?.length" class="section-label">各环节的时间和记录（点名字展开）</p>
@@ -176,7 +203,7 @@ const saveStage = async () => {
             {{ st.name }} <small>{{ isOpen(st, i) ? '▾' : '▸' }}</small>
           </button>
           <span class="timeline__date">{{ stageDate(st) }}</span>
-          <span class="tag" :class="`tag--${st.status || 'todo'}`">{{ statusLabel(st.status) }}</span>
+          <span class="tag" :class="`tag--${stageTag(st).cls}`">{{ stageTag(st).text }}</span>
         </div>
 
         <div v-if="isOpen(st, i)" class="timeline__detail">
@@ -213,6 +240,8 @@ const saveStage = async () => {
       </dl>
       <div style="margin-top: 10px"><ImageList :model-value="sel.images" /></div>
     </template>
+
+    <PassDialog :pass="passing" @close="passing = null" />
 
     <EditDialog
       :open="!!editing"
@@ -281,6 +310,12 @@ const saveStage = async () => {
 </template>
 
 <style scoped>
+.add-round {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 13px;
+}
+
 .next {
   display: flex;
   align-items: center;

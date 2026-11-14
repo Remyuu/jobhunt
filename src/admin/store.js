@@ -2,6 +2,7 @@
 // 选考（selections）和企業分析（companies）按 companyId 关联
 import { computed, reactive } from 'vue'
 import { ConflictError, load, saveJobs, saveMemos } from './api'
+import { markOwn } from './changes'
 import { companyFields, dateMeaning, hasResult, stageStatuses, statusLabel } from './config'
 
 export const state = reactive({
@@ -44,11 +45,14 @@ async function run(task) {
 }
 
 // mutate(selections, companies) 在副本上改，改完整体提交
-export function commit(mutate) {
+export async function commit(mutate) {
+  const before = state.snap.selections
   const { version, selections, companies } = clone(state.snap)
   mutate(selections, companies)
   pruneCompanies(selections, companies)
-  return run(() => saveJobs(version, selections, companies))
+  const ok = await run(() => saveJobs(version, selections, companies))
+  if (ok) markOwn(before, selections) // 自己改的不算「新变化」
+  return ok
 }
 
 export function commitMemos(mutate) {

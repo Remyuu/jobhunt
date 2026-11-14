@@ -271,6 +271,7 @@
 .tag--说明会, .tag--イベント { border-color: transparent; background: #f1ecfb; color: #5b3aa5; }
 
 .tag--done { border-color: transparent; background: var(--c-green-bg); color: var(--c-green); }
+.tag--wait { border-color: transparent; background: #fdf3c8; color: #7a5a00; }
 .tag--booked { border-color: transparent; background: var(--c-orange-bg); color: var(--c-orange); }
 .tag--fail, .tag--decline { border-color: transparent; background: var(--c-red-bg); color: var(--c-red); }
 .tag--missed { border-color: transparent; background: var(--c-line); color: var(--c-muted); }

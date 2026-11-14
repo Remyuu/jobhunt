@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, watchEffect } from 'vue'
+import { computed, onMounted, watch, watchEffect } from 'vue'
+import { initSeen } from './changes'
 import './admin.css'
 import Agenda from './Agenda.vue'
 import CompanyEdit from './CompanyEdit.vue'
@@ -23,6 +24,8 @@ const overdue = computed(() => (state.snap ? agenda.value.dated.filter((x) => x.
 watchEffect(() => (document.title = urgent.value ? `(${urgent.value}) 就活后台` : '就活后台'))
 
 onMounted(reload)
+// 第一次用「上次看过以后的变化」：先把现在的样子记下
+watch(() => state.snap, initSeen)
 // 从后台切回来（手机上放在主屏幕的 App 常常一开就是好几天）：重新读数据，倒计时也跟着更新
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && !state.busy && !document.querySelector('dialog[open]')) reload()

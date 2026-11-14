@@ -1,6 +1,8 @@
 <script setup>
 import { computed, nextTick, onUnmounted, reactive, ref } from 'vue'
 import EditDialog from './EditDialog.vue'
+import PassDialog from './PassDialog.vue'
+import { changes, markAllSeen } from './changes'
 import QuickAdd from './QuickAdd.vue'
 import { dateMeaning, isEventLike, statusLabel } from './config'
 import { go } from './router'
@@ -144,6 +146,25 @@ const jumpToPast = async () => {
 }
 
 const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st) => st.id), result)
+// 通过：弹出小面板，顺手填下一关的日期
+const passing = ref(null)
+const pass = (item) => (passing.value = { selId: item.sel.id, stageIds: item.stages.map((st) => st.id) })
+
+// 上次看过以后的变化：最多先列 6 条
+const showAllChanges = ref(false)
+const shownChanges = computed(() => (showAllChanges.value ? changes.value : changes.value.slice(0, 6)))
+
+// 过期的一键收拾：要做的 → 错过；要去的活动 → 没去成（出结果的日子不算）
+const pastOf = (list) => list.filter((x) => isPast(x) && x.days < 0 && dateMeaning(x.st) !== 'result')
+const markAllMissed = (list) => {
+  const targets = pastOf(list)
+  if (!targets.length) return
+  const names = targets.map((x) => `· ${x.company} ${x.st.name}`).join('\n')
+  if (!confirm(`这 ${targets.length} 件都标成「错过」？\n${names}\n\n（这几条选考会结束；标错了可以在选考里改回来）`)) return
+  commit((sels) => {
+    for (const x of targets) setStatus(sels.find((s) => s.id === x.sel.id).stages.find((y) => y.id === x.st.id), 'missed')
+  })
+}
 </script>
 
 <template>
@@ -157,6 +178,25 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
     <template v-else>3 天内没有要赶的事 🎉</template>
     <button v-if="pastCount" type="button" class="a-link summary__past" @click="jumpToPast">另有 {{ pastCount }} 件已过时间还没处理 ↓</button>
   </p>
+
+  <section v-if="changes.length" class="changes">
+    <div class="changes__head">
+      <b>🔔 上次看过以后的变化 <span class="group__n">{{ changes.length }}</span></b>
+      <button type="button" class="a-link" @click="markAllSeen">知道了</button>
+    </div>
+    <ul class="changes__list">
+      <li v-for="c in shownChanges" :key="c.key">
+        <button type="button" class="changes__row" @click="go(`/s/${c.selId}`)">
+          <span class="changes__co">{{ c.company }}</span>
+          <span class="tag" :class="`tag--${c.kind}`">{{ c.kind }}</span>
+          <span class="changes__text">{{ c.text }}</span>
+        </button>
+      </li>
+    </ul>
+    <button v-if="changes.length > shownChanges.length" type="button" class="a-link changes__more" @click="showAllChanges = true">
+      还有 {{ changes.length - shownChanges.length }} 条 ▾
+    </button>
+  </section>
 
   <p v-if="!todo.length && !later.length && !undatedTodo.length && !going.length && !items.waiting.length && !unscheduled.length" class="state">
     现在没有要做的事。在「公司」里给选考的环节写上日期，就会出现在这里。
@@ -184,9 +224,9 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
           </span>
           <span class="item__what">
             <span class="item__name">{{ x.company }}</span>
-            <span class="item__stage">{{ x.st.name }}</span>
+            <span class="item__stage"><span class="kind" :class="`kind--${x.sel.kind}`">{{ x.sel.kind }}</span>{{ x.st.name }}</span>
             <span class="item__sub">
-              <span class="tag" :class="`tag--${x.sel.kind}`">{{ x.sel.kind }}</span>
+              
               <span v-if="!x.st.date && x.st.prep" class="item__prep">{{ firstLine(x.st.prep) }}</span>
             </span>
           </span>
@@ -209,6 +249,9 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
       <button v-if="todoView.past" type="button" class="a-link" @click="open.todoPast = !open.todoPast">
         已过时间的 {{ todoView.past }} 件 {{ open.todoPast ? '▴' : '▾' }}
       </button>
+      <button v-if="open.todoPast && pastOf(todo).length > 1" type="button" class="a-link" :disabled="state.busy" @click="markAllMissed(todo)">
+        全部标成错过
+      </button>
     </div>
     </template>
   </section>
@@ -220,9 +263,9 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
         <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
           <span class="item__what">
             <span class="item__name">{{ x.company }}</span>
-            <span class="item__stage">{{ x.st.name }}</span>
+            <span class="item__stage"><span class="kind" :class="`kind--${x.sel.kind}`">{{ x.sel.kind }}</span>{{ x.st.name }}</span>
             <span class="item__sub">
-              <span class="tag" :class="`tag--${x.sel.kind}`">{{ x.sel.kind }}</span>
+              
               <span v-if="x.st.prep" class="item__prep">{{ firstLine(x.st.prep) }}</span>
             </span>
           </span>
@@ -243,8 +286,7 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
           </span>
           <span class="item__what">
             <span class="item__name">{{ x.company }}</span>
-            <span class="item__stage">{{ x.st.name }}</span>
-            <span class="item__sub"><span class="tag" :class="`tag--${x.sel.kind}`">{{ x.sel.kind }}</span></span>
+            <span class="item__stage"><span class="kind" :class="`kind--${x.sel.kind}`">{{ x.sel.kind }}</span>{{ x.st.name }}</span>
           </span>
           <span class="item__due">{{ dueText(x) }}</span>
         </button>
@@ -271,9 +313,9 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
           </span>
           <span class="item__what">
             <span class="item__name">{{ x.company }}</span>
-            <span class="item__stage">{{ x.st.name }}</span>
+            <span class="item__stage"><span class="kind" :class="`kind--${x.sel.kind}`">{{ x.sel.kind }}</span>{{ x.st.name }}</span>
             <span class="item__sub">
-              <span class="tag" :class="`tag--${x.sel.kind}`">{{ x.sel.kind }}</span>
+              
               <span v-if="x.st.format">{{ x.st.format }}</span>
               <span v-if="clash(x)" class="clash">⚠️ 同一天时间挨得很近</span>
             </span>
@@ -301,6 +343,9 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
       <button v-if="goingView.past" type="button" class="a-link" @click="open.goingPast = !open.goingPast">
         已过时间的 {{ goingView.past }} 件 {{ open.goingPast ? '▴' : '▾' }}
       </button>
+      <button v-if="open.goingPast && pastOf(going).length > 1" type="button" class="a-link" :disabled="state.busy" @click="markAllMissed(going)">
+        全部标成错过
+      </button>
     </div>
     </template>
   </section>
@@ -312,9 +357,9 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
         <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
           <span class="item__what">
             <span class="item__name">{{ x.company }}</span>
-            <span class="item__stage">{{ x.stages.map((st) => st.name).join(' · ') }}</span>
+            <span class="item__stage"><span class="kind" :class="`kind--${x.sel.kind}`">{{ x.sel.kind }}</span>{{ x.stages.map((st) => st.name).join(' · ') }}</span>
             <span class="item__sub">
-              <span class="tag" :class="`tag--${x.sel.kind}`">{{ x.sel.kind }}</span>
+              
               <template v-if="x.since">
                 {{ dateLabel(x.since) }}
                 <span v-if="-daysUntil(x.since) > 0" :class="{ stale: -daysUntil(x.since) >= 14 }">
@@ -325,7 +370,7 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
           </span>
         </button>
         <div class="item__actions">
-          <button type="button" class="a-btn" :disabled="state.busy" @click="settle(x, 'pass')">通过</button>
+          <button type="button" class="a-btn" :disabled="state.busy" @click="pass(x)">通过</button>
           <button type="button" class="a-btn" :disabled="state.busy" @click="settle(x, 'fail')">out</button>
         </div>
       </li>
@@ -339,9 +384,9 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
         <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
           <span class="item__what">
             <span class="item__name">{{ x.company }}</span>
-            <span class="item__stage">{{ x.st.name }}</span>
+            <span class="item__stage"><span class="kind" :class="`kind--${x.sel.kind}`">{{ x.sel.kind }}</span>{{ x.st.name }}</span>
             <span class="item__sub">
-              <span class="tag" :class="`tag--${x.sel.kind}`">{{ x.sel.kind }}</span>
+              
               <span v-if="x.st.prep" class="item__prep">{{ firstLine(x.st.prep) }}</span>
             </span>
           </span>
@@ -356,6 +401,8 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
     📱 放到手机桌面：iPhone 用 Safari 打开 → 分享按钮 → 「添加到主屏幕」，以后一点就进来。
     <button type="button" class="a-link" @click="hideHomeHint">知道了</button>
   </p>
+
+  <PassDialog :pass="passing" @close="passing = null" />
 
   <EditDialog :open="!!booking" :title="booking ? `预约好了：${booking.x.company}` : ''" :busy="state.busy" @close="booking = null" @save="saveBook">
     <template v-if="booking">
@@ -439,6 +486,73 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
   color: var(--c-muted);
 }
 
+.changes {
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid #cfe0f7;
+  border-radius: 14px;
+  background: var(--c-blue-bg);
+}
+
+.changes__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.changes__list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.changes__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  width: 100%;
+  padding: 5px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--c-ink);
+  cursor: pointer;
+}
+
+.changes__co {
+  font-weight: 600;
+}
+
+.changes__text {
+  color: var(--c-ink-soft);
+}
+
+.changes__more {
+  font-size: 13px;
+}
+
+/* 选考种类放在环节名前面：同一家的インターン和本選考一眼分开 */
+.kind {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  vertical-align: 1px;
+  background: #eee;
+  color: var(--c-muted);
+}
+
+.kind--本選考 { background: var(--c-blue-bg); color: var(--c-blue); }
+.kind--インターン { background: var(--c-orange-bg); color: var(--c-orange); }
+
 .group__more {
   display: flex;
   flex-wrap: wrap;
@@ -521,6 +635,10 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
   font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.item__sub:empty {
+  display: none;
 }
 
 .item__sub {
