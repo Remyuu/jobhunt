@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onUnmounted, reactive, ref } from 'vue'
 import EditDialog from './EditDialog.vue'
 import QuickAdd from './QuickAdd.vue'
 import { dateMeaning, isEventLike, statusLabel } from './config'
@@ -101,8 +101,47 @@ const saveBook = async () => {
   if (ok) booking.value = null
 }
 
-// 点「另有 N 件已过时间」：滚到第一张灰色卡片
-const jumpToPast = () => document.querySelector('.item--past')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+// 折叠：
+//   分组标题（要做的事 / 要去的）点一下整组收起，记在本机
+//   每组先列最近 5 件，其余点「还有 N 件」展开
+//   过了时间还没处理的收在组底部「已过时间的 N 件」里
+const SHOW = 5
+const closed = ref(new Set((read('admin.agendaFold') ?? '').split(',').filter(Boolean)))
+const toggleGroup = (key) => {
+  const next = new Set(closed.value)
+  next.has(key) ? next.delete(key) : next.add(key)
+  closed.value = next
+  try {
+    localStorage.setItem('admin.agendaFold', [...next].join(','))
+  } catch {
+    // 存不了就只在这次有效
+  }
+}
+const open = reactive({ todoMore: false, goingMore: false, todoPast: false, goingPast: false })
+const split = (list, key) => {
+  const live = list.filter((x) => !isPast(x))
+  const past = list.filter(isPast)
+  const more = open[`${key}More`]
+  return {
+    shown: [...(more ? live : live.slice(0, SHOW)), ...(open[`${key}Past`] ? past : [])],
+    hidden: more ? 0 : Math.max(0, live.length - SHOW),
+    past: past.length,
+    next: live[0],
+  }
+}
+const todoView = computed(() => split(todo.value, 'todo'))
+const goingView = computed(() => split(going.value, 'going'))
+const nextText = (x) => (x ? `最近：${dateLabel(x.st.date)} ${x.company}` : '')
+
+// 点「另有 N 件已过时间」：展开两组的过期部分，滚到第一张灰色卡片
+const jumpToPast = async () => {
+  for (const k of ['todo', 'going']) {
+    open[`${k}Past`] = true
+    if (closed.value.has(k)) toggleGroup(k)
+  }
+  await nextTick()
+  document.querySelector('.item--past')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
 
 const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st) => st.id), result)
 </script>
@@ -124,10 +163,17 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
   </p>
 
   <section v-if="todo.length || later.length" class="group">
-    <h2 class="group__title">⏰ 要做的事 <span class="group__n">{{ todo.length + later.length }}</span></h2>
+    <h2 class="group__title">
+      <button type="button" class="group__toggle" :aria-expanded="!closed.has('todo')" @click="toggleGroup('todo')">
+        ⏰ 要做的事 <span class="group__n">{{ todo.length + later.length }}</span>
+        <span class="group__arrow" aria-hidden="true">{{ closed.has('todo') ? '▸' : '▾' }}</span>
+      </button>
+    </h2>
+    <p v-if="closed.has('todo')" class="group__hint">{{ nextText(todoView.next) || '点开看全部' }}</p>
+    <template v-else>
     <p class="group__hint">ES、Web 测试、预约说明会这类要自己动手的，按截止日期排</p>
     <ul class="items">
-      <li v-for="x in todo" :key="x.key" class="item" :class="`item--${tone(x)}`">
+      <li v-for="x in todoView.shown" :key="x.key" class="item" :class="`item--${tone(x)}`">
         <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
           <span class="item__when">
             <template v-if="x.st.date">
@@ -158,6 +204,13 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
         </div>
       </li>
     </ul>
+    <div v-if="todoView.hidden || todoView.past" class="group__more">
+      <button v-if="todoView.hidden" type="button" class="a-link" @click="open.todoMore = true">还有 {{ todoView.hidden }} 件 ▾</button>
+      <button v-if="todoView.past" type="button" class="a-link" @click="open.todoPast = !open.todoPast">
+        已过时间的 {{ todoView.past }} 件 {{ open.todoPast ? '▴' : '▾' }}
+      </button>
+    </div>
+    </template>
   </section>
 
   <details v-if="undatedTodo.length" class="fold-group">
@@ -200,10 +253,17 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
   </details>
 
   <section v-if="going.length" class="group">
-    <h2 class="group__title">📍 要去的 <span class="group__n">{{ going.length }}</span></h2>
+    <h2 class="group__title">
+      <button type="button" class="group__toggle" :aria-expanded="!closed.has('going')" @click="toggleGroup('going')">
+        📍 要去的 <span class="group__n">{{ going.length }}</span>
+        <span class="group__arrow" aria-hidden="true">{{ closed.has('going') ? '▸' : '▾' }}</span>
+      </button>
+    </h2>
+    <p v-if="closed.has('going')" class="group__hint">{{ nextText(goingView.next) || '点开看全部' }}</p>
+    <template v-else>
     <p class="group__hint">已经约好的说明会、面试，到点参加；出结果的日子也列在这</p>
     <ul class="items">
-      <li v-for="x in going" :key="x.key" class="item" :class="`item--${tone(x)}`">
+      <li v-for="x in goingView.shown" :key="x.key" class="item" :class="`item--${tone(x)}`">
         <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
           <span class="item__when">
             <b>{{ dateLabel(x.st.date) }}</b>
@@ -236,6 +296,13 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
         </div>
       </li>
     </ul>
+    <div v-if="goingView.hidden || goingView.past" class="group__more">
+      <button v-if="goingView.hidden" type="button" class="a-link" @click="open.goingMore = true">还有 {{ goingView.hidden }} 件 ▾</button>
+      <button v-if="goingView.past" type="button" class="a-link" @click="open.goingPast = !open.goingPast">
+        已过时间的 {{ goingView.past }} 件 {{ open.goingPast ? '▴' : '▾' }}
+      </button>
+    </div>
+    </template>
   </section>
 
   <details v-if="items.waiting.length" class="fold-group">
@@ -351,18 +418,34 @@ const settle = (item, result) => settleWaiting(item.sel.id, item.stages.map((st)
   color: var(--c-muted);
 }
 
-.group--red .group__n {
-  margin-left: 4px;
-  font-weight: 400;
-}
-
-.group__title { color: var(--c-red); }
-.group--orange .group__n {
-  margin-left: 4px;
-  font-weight: 400;
-}
-
 .group__title { color: var(--c-orange); }
+
+/* 标题本身就是折叠按钮 */
+.group__toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.group__arrow {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--c-muted);
+}
+
+.group__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  font-size: 13px;
+}
 
 .items {
   display: grid;
