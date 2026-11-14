@@ -63,6 +63,12 @@ const pick = async (c) => {
 const picked = ref(null)
 
 const dayItems = computed(() => byDay.value[selected.value] ?? [])
+// 这天空着：列出后面最近的 3 件还没做的，点一下跳到那天
+const upcoming = computed(() =>
+  dayItems.value.length ? [] : calendarItems.value.filter((x) => x.date > selected.value && !['done', 'off'].includes(x.tone)).slice(0, 3),
+)
+const jumpTo = (x) => pick({ key: x.date, other: x.date.slice(0, 7) !== month.value })
+const shortDay = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}（${'日一二三四五六'[new Date(`${d}T00:00`).getDay()]}）`
 const dayTitle = computed(() => {
   const d = new Date(`${selected.value}T00:00`)
   return `${d.getMonth() + 1} 月 ${d.getDate()} 日（${'日一二三四五六'[d.getDay()]}）`
@@ -138,6 +144,14 @@ const legend = [
         </button>
       </li>
     </ul>
+    <div v-if="upcoming.length" class="next">
+      <p class="next__label">接下来</p>
+      <button v-for="x in upcoming" :key="x.key" type="button" class="next__row" @click="jumpTo(x)">
+        <span class="next__day">{{ shortDay(x.date) }}</span>
+        <span class="next__what"><b>{{ x.company }}</b> {{ x.st.name }}</span>
+        <span class="next__kind">{{ kindLabel(x) }}</span>
+      </button>
+    </div>
     <StageSheet :sel-id="picked?.sel" :stage-id="picked?.stage" @close="picked = null" @more="go(`/s/${picked.sel}`)" />
   </section>
 
@@ -148,6 +162,52 @@ const legend = [
 </template>
 
 <style scoped>
+.next {
+  margin-top: 4px;
+}
+
+.next__label {
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--c-muted);
+}
+
+.next__row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 0;
+  border: none;
+  border-top: 1px solid var(--c-line);
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--c-ink);
+  cursor: pointer;
+}
+
+.next__day {
+  flex-shrink: 0;
+  width: 5.5em;
+  color: var(--c-muted);
+}
+
+.next__what {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.next__kind {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--c-muted);
+}
+
 .mcal {
   padding: 12px;
   border: 1px solid var(--c-line);

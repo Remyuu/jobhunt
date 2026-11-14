@@ -176,6 +176,9 @@ export const settleWaiting = (selId, stageIds, result) =>
     else setStatus(waiting[waiting.length - 1], 'fail')
   })
 
+// 等了多久：从在等的环节里最晚的那天算（没写日期的用点完成的那天）
+export const waitingSince = (stages) => stages.map((st) => st.date || st.doneAt).filter(Boolean).sort().pop() ?? ''
+
 export function progressLabel(sel) {
   const p = progress(sel)
   if (p.state === 'empty') return '还没设流程'
@@ -200,7 +203,7 @@ export const agenda = computed(() => {
     const company = shortName(companyName(sel.companyId))
     if (p.state === 'empty') undated.push({ sel, st: { name: '还没设流程', prep: '去「编辑」里套个模板，或者等知道流程再补' }, company, key: sel.id })
     const done = waitingStages(sel)
-    if (done.length) waiting.push({ sel, stages: done, since: done.map((st) => st.date).filter(Boolean).sort().pop() ?? '', company, key: sel.id })
+    if (done.length) waiting.push({ sel, stages: done, since: waitingSince(done), company, key: sel.id })
     if (p.state !== 'active') continue
     // 当前这一步是没做的事、而且已经过了日子（例：ES 没交就过了截止）：后面的环节先不列，
     // 等点了「改期」或「错过了」再说；已预约的活动过了日子不算（可能只是忘了点「已参加」）
@@ -212,6 +215,7 @@ export const agenda = computed(() => {
     // 还在等结果的，下一步要看结果，不算「还没定日期」
     if (!done.length && p.current.status === 'todo' && !p.current.date) undated.push({ sel, st: p.current, company, key: `${sel.id}/${p.current.id}` })
   }
+  waiting.sort((a, b) => (a.since || '9').localeCompare(b.since || '9')) // 等得最久的在前
   dated.sort((a, b) => (a.st.date + (a.st.time || '99')).localeCompare(b.st.date + (b.st.time || '99')))
   return { dated, waiting, undated }
 })

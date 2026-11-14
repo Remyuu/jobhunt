@@ -2,6 +2,7 @@
 import { computed, nextTick, onUnmounted, reactive, ref } from 'vue'
 import EditDialog from './EditDialog.vue'
 import PassDialog from './PassDialog.vue'
+import StageSheet from './StageSheet.vue'
 import { changes, markAllSeen } from './changes'
 import QuickAdd from './QuickAdd.vue'
 import { dateMeaning, isEventLike, statusLabel } from './config'
@@ -48,8 +49,9 @@ const urgent = computed(() => urgentCount(agenda.value))
 const minutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 const clash = (x) =>
   !!x.st.time &&
+  dateMeaning(x.st) === 'event' &&
   items.value.dated.some(
-    (y) => y !== x && y.st.date === x.st.date && y.st.time && Math.abs(minutes(y.st.time) - minutes(x.st.time)) < 120,
+    (y) => y !== x && dateMeaning(y.st) === 'event' && y.st.date === x.st.date && y.st.time && Math.abs(minutes(y.st.time) - minutes(x.st.time)) < 120,
   )
 
 const dateLabel = (day) => `${Number(day.slice(5, 7))}/${Number(day.slice(8))}（${weekday[new Date(`${day}T00:00`).getDay()]}）`
@@ -83,11 +85,16 @@ const reschedule = (item) =>
     Object.assign(st, { status: 'todo', date: '', time: '' })
   })
 
-const mark = (item, status = 'done') =>
-  commit((list) => {
+const mark = async (item, status = 'done') => {
+  const ok = await commit((list) => {
     const st = list.find((s) => s.id === item.sel.id).stages.find((x) => x.id === item.st.id)
     setStatus(st, status)
   })
+  // 面试刚结束：直接打开记录面板，趁记得写复盘（被问了什么 / 答得好的 / 要改进的）
+  if (ok && status === 'done' && REVIEW.test(item.st.name)) review.value = { sel: item.sel.id, stage: item.st.id }
+}
+const REVIEW = /面接|面談|GD|グループ/
+const review = ref(null)
 
 // 点「已预约」：问一下约在哪天几点（原来的日期是预约截止日，不是参加的日子）
 const booking = ref(null)
@@ -403,6 +410,7 @@ const markAllMissed = (list) => {
   </p>
 
   <PassDialog :pass="passing" @close="passing = null" />
+  <StageSheet :sel-id="review?.sel" :stage-id="review?.stage" @close="review = null" @more="go(`/s/${review.sel}`)" />
 
   <EditDialog :open="!!booking" :title="booking ? `预约好了：${booking.x.company}` : ''" :busy="state.busy" @close="booking = null" @save="saveBook">
     <template v-if="booking">

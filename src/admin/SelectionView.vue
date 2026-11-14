@@ -11,7 +11,7 @@ import StageSheet from './StageSheet.vue'
 import { companyFields, dateMeaning, fieldText, stageStatuses, statusLabel, summaryFields } from './config'
 import { markdown } from './markdown'
 import { go } from './router'
-import { commit, daysUntil, uid, dueLabel, dueTone, findCompany, findSelection, nextEvent, progress, progressLabel, setStatus, settleWaiting, stageDate, state, waitingStages } from './store'
+import { commit, daysUntil, uid, dueLabel, dueTone, findCompany, findSelection, nextEvent, progress, progressLabel, setStatus, settleWaiting, stageDate, state, waitingSince, waitingStages } from './store'
 
 const props = defineProps({ id: { type: String, required: true } })
 
@@ -32,7 +32,7 @@ const status = computed(() => {
   if (current.value.state === 'empty') return '点「编辑」补上选考流程'
   const label = progressLabel(sel.value)
   if (!waiting.value.length) return current.value.state === 'active' ? `下一步：${label}` : label
-  const since = waiting.value.map((st) => st.date).filter(Boolean).sort().pop()
+  const since = waitingSince(waiting.value)
   return since && daysUntil(since) < 0 ? `${label}（已等 ${-daysUntil(since)} 天）` : label
 })
 const weekday = ['日', '一', '二', '三', '四', '五', '六']

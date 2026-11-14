@@ -17,7 +17,7 @@ export const stageStatuses = [
   { key: 'missed', label: '错过', ended: true }, // 过了期限、忘了报名、没赶上
 ]
 // 带日期的环节是什么：已预约 = 那天参加；未开始 + 提交类（ES、テスト…）= 截止日；未开始 + 活动类 = 还没预约
-const DEADLINE_LIKE = /ES|エントリー|応募|申込|提出|締切|テスト|SPI|検査|玉手箱|TG-WEB|GAB|登録|返信/i
+const DEADLINE_LIKE = /ES|エントリー|応募|申込|提出|締切|テスト|SPI|検査|玉手箱|TG-WEB|GAB|登録|返信|連絡|回答|返答|可否/i
 // 活动类（要等日程或自己去约的）；不是这类的就是要自己动手的事
 const EVENT_LIKE = /説明会|说明会|セミナー|イベント|インターン|面接|面談|参加|座談会|GD|内々定|フェア|ブース|懇親会/
 export const isEventLike = (st) => EVENT_LIKE.test(st.name) && !DEADLINE_LIKE.test(st.name)
