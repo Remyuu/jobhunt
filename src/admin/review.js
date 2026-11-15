@@ -30,7 +30,7 @@ export function insertSection(text, title) {
 }
 
 // 一段记录 → { asked: [...], good: [...], improve: [...] }，每项是一行（去掉「- 」「1.」）
-export function parseReview(memo) {
+function parseReview(memo) {
   const out = Object.fromEntries(reviewSections.map((s) => [s.key, []]))
   let cur = null
   for (const line of (memo ?? '').split('\n')) {

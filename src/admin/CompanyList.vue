@@ -180,8 +180,8 @@ const fieldOf = (c, key) => {
         <h2 class="col__title">
           <button type="button" class="col__toggle" :aria-expanded="!isFolded(col.key)" @click="toggleCol(col.key)">
             {{ col.title }}
-            <span class="col__n">{{ col.items.length }}</span>
-            <span class="col__arrow" aria-hidden="true">›</span>
+            <span class="count">{{ col.items.length }}</span>
+            <span class="chev col__arrow" :class="{ 'is-closed': isFolded(col.key) }" aria-hidden="true">›</span>
           </button>
         </h2>
         <p v-if="col.hint" class="col__hint">{{ col.hint }}</p>
@@ -214,7 +214,7 @@ const fieldOf = (c, key) => {
     </div>
 
     <details v-if="ended.length" class="ended">
-      <summary>已结束 <span class="col__n">{{ ended.length }}</span></summary>
+      <summary>已结束 <span class="count">{{ ended.length }}</span></summary>
       <ul class="cards">
         <li v-for="{ c, sels } in ended" :key="c.id">
           <article class="card card--dim card--stamped" @click="go(`/c/${c.id}`)">
@@ -440,19 +440,9 @@ const fieldOf = (c, key) => {
 
 .col__arrow {
   margin-left: auto;
-  font-size: 18px;
-  line-height: 1;
-  font-weight: 400;
-  color: var(--c-muted);
-  transform: rotate(90deg);
-  transition: transform 0.15s;
 }
 
 /* 收起的一列：一张白色横条，点开 */
-.col.is-folded .col__arrow {
-  transform: none;
-}
-
 .col.is-folded .col__toggle {
   margin: 0;
   padding: 12px 16px;
@@ -467,19 +457,6 @@ const fieldOf = (c, key) => {
   display: none;
 }
 
-.col__n {
-  display: inline-block;
-  min-width: 22px;
-  margin-left: 6px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--c-soft);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 20px;
-  text-align: center;
-  color: var(--c-ink-soft);
-}
 
 .col__hint,
 .col__empty {

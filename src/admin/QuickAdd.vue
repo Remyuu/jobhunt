@@ -7,7 +7,8 @@ import { commit, companyName, ensureCompany, progress, selections, shortName, st
 // 看邮件时快速记一笔：「哪家 · 什么事 · 几号几点 · 截止还是已预约」
 // 选已有的选考就往里加（同名环节直接更新日期）；写新公司就新建一条选考
 // day：日程里点了某天时，默认就记在那天
-const props = defineProps({ day: { type: String, default: '' } })
+// bare：不显示自己的按钮（右下角「＋」菜单里调用 start）
+const props = defineProps({ day: { type: String, default: '' }, bare: { type: Boolean, default: false } })
 const open = ref(false)
 const form = ref(null)
 const reset = () =>
@@ -33,6 +34,7 @@ const start = () => {
   reset()
   open.value = true
 }
+defineExpose({ start })
 
 const save = async () => {
   const f = form.value
@@ -57,7 +59,7 @@ const save = async () => {
 </script>
 
 <template>
-  <button type="button" class="a-btn a-btn--solid" @click="start">＋ 记一件事</button>
+  <button v-if="!bare" type="button" class="a-btn a-btn--solid" @click="start">＋ 记一件事</button>
 
   <EditDialog :open="open" title="记一件事" :busy="state.busy" @close="open = false" @save="save">
     <template v-if="form">

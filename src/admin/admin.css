@@ -16,7 +16,7 @@
   position: sticky;
   top: 0;
   z-index: 5;
-  background: rgba(244, 245, 247, 0.88);
+  background: rgba(250, 248, 245, 0.88);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
@@ -147,7 +147,7 @@
 @media (max-width: 759px) {
   /* 顶栏的毛玻璃会让里面 fixed 的标签栏跟着顶栏走，手机上去掉 */
   .top {
-    background: rgba(244, 245, 247, 0.97);
+    background: rgba(250, 248, 245, 0.97);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -251,7 +251,7 @@
   background: var(--c-accent);
   color: #fff;
   font-weight: 600;
-  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
+  box-shadow: 0 2px 6px rgba(29, 27, 25, 0.18);
 }
 
 @media (hover: hover) {
@@ -259,8 +259,8 @@
     border-color: rgba(22, 24, 29, 0.2);
   }
   .a-btn--solid:hover:not(:disabled) {
-    border-color: #4338ca;
-    background: #4338ca;
+    border-color: var(--c-accent-hover);
+    background: var(--c-accent-hover);
   }
 }
 
@@ -274,7 +274,7 @@
   padding: 0;
   font: inherit;
   font-size: 13px;
-  color: var(--c-accent);
+  color: var(--c-blue);
   text-decoration: none;
   cursor: pointer;
 }
@@ -329,39 +329,6 @@
   font-weight: 600;
 }
 
-.chips {
-  display: flex;
-  gap: 6px;
-  margin: 0 -16px 14px;
-  padding: 0 16px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.chip {
-  flex-shrink: 0;
-  padding: 5px 12px;
-  border: 1px solid transparent;
-  box-shadow: var(--shadow-card);
-  border-radius: 999px;
-  background: var(--c-white);
-  font: inherit;
-  font-size: 13px;
-  color: var(--c-ink);
-  cursor: pointer;
-}
-
-.chip[aria-pressed='true'] {
-  border-color: var(--c-accent);
-  background: var(--c-accent);
-  color: #fff;
-}
-
-.chip__n {
-  margin-left: 2px;
-  opacity: 0.6;
-}
-
 /* 小标签 */
 .tag {
   display: inline-block;
@@ -375,16 +342,46 @@
   color: var(--c-ink-soft);
 }
 
-.tag--本選考 { border-color: transparent; background: var(--c-accent-bg); color: var(--c-accent); }
+.tag--本選考 { border-color: transparent; background: var(--c-blue-bg); color: var(--c-blue); }
 .tag--インターン { border-color: transparent; background: var(--c-orange-bg); color: var(--c-orange); }
-.tag--仕事体験 { border-color: transparent; background: var(--c-green-bg); color: var(--c-green); }
-.tag--说明会, .tag--イベント { border-color: transparent; background: #f1ecfb; color: #5b3aa5; }
+.tag--イベント { border-color: transparent; background: #f1ecfb; color: #5b3aa5; }
 
 .tag--done { border-color: transparent; background: var(--c-green-bg); color: var(--c-green); }
 .tag--wait { border-color: transparent; background: #fdf3c8; color: #7a5a00; }
 .tag--booked { border-color: transparent; background: var(--c-orange-bg); color: var(--c-orange); }
 .tag--fail, .tag--decline { border-color: transparent; background: var(--c-red-bg); color: var(--c-red); }
 .tag--missed { border-color: transparent; background: var(--c-line); color: var(--c-muted); }
+
+/* 标题后面的数量小圆标（「要做的事 10」「了解中 18」） */
+.count {
+  display: inline-block;
+  min-width: 22px;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--c-soft);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  color: var(--c-ink-soft);
+  vertical-align: 1px;
+}
+
+/* 折叠用的「›」：展开时转向下，加 is-closed 时朝右 */
+.chev {
+  display: inline-block;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--c-muted);
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+
+.chev.is-closed {
+  transform: none;
+}
 
 /* 卡片列表 */
 .cards {
@@ -537,11 +534,6 @@
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.table__next {
-  width: 100%;
-  max-width: 0; /* 让这一列占剩下的宽度，长的省略 */
 }
 
 .table__line {
@@ -723,7 +715,7 @@
   margin: 8px -16px 0;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--c-line);
-  background: rgba(244, 245, 247, 0.95);
+  background: rgba(250, 248, 245, 0.95);
 }
 
 .form-foot .a-btn--solid {
@@ -749,7 +741,7 @@
 .md blockquote { padding-left: 10px; border-left: 3px solid var(--c-line); color: var(--c-muted); }
 .md code { padding: 1px 4px; border-radius: 4px; background: var(--c-cream); font-size: 0.92em; }
 .md hr { margin: 0.6em 0; border: none; border-top: 1px solid var(--c-line); }
-.md a { color: var(--c-accent); overflow-wrap: anywhere; }
+.md a { color: var(--c-blue); overflow-wrap: anywhere; }
 .md-table { margin: 0 0 0.5em; overflow-x: auto; }
 .md table { border-collapse: collapse; font-size: 0.92em; }
 .md th, .md td { padding: 4px 8px; border: 1px solid var(--c-line); text-align: left; vertical-align: top; }
@@ -791,9 +783,17 @@
 
 .sec > summary::after {
   content: '›';
-  font-size: 16px;
+  margin-left: auto;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1;
   color: var(--c-muted);
   transition: transform 0.15s;
+}
+
+/* 有「N 项」时它负责靠右，箭头紧跟在后面 */
+.sec > summary:has(.sec__meta)::after {
+  margin-left: 0;
 }
 
 .sec[open] > summary::after {

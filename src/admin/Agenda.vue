@@ -4,14 +4,13 @@ import EditDialog from './EditDialog.vue'
 import PassDialog from './PassDialog.vue'
 import StageSheet from './StageSheet.vue'
 import { changes, markAllSeen } from './changes'
-import QuickAdd from './QuickAdd.vue'
-import { dateMeaning, isEventLike, statusLabel } from './config'
+import { dateMeaning, isEventLike } from './config'
 import { go } from './router'
 import { agenda, commit, daysUntil, setStatus, settleWaiting, state, urgentCount } from './store'
 
 // 首页只回答一件事：接下来我要做什么
-//   ⏰ 要做的事：要自己提交 / 预约的（有截止日的按日期，没写期限的放最后）
-//   📍 要去的：已经约好、那天要参加的说明会和面试
+//   要做的事：要自己提交 / 预约的（有截止日的按日期，没写期限的放最后）
+//   要去的：已经约好、那天要参加的说明会和面试
 //   等结果、日程还没定的活动：收起来，要看再点开
 const weekday = ['日', '一', '二', '三', '四', '五', '六']
 const isUrl = (v) => /^https?:\/\//.test(v ?? '')
@@ -175,9 +174,6 @@ const markAllMissed = (list) => {
 </script>
 
 <template>
-  <div class="toolbar">
-    <QuickAdd />
-  </div>
   <p class="summary">
     <template v-if="urgent">
       <b class="urgent">3 天内有 {{ urgent }} 件事</b>（截止和要去的，含今天）
@@ -188,7 +184,7 @@ const markAllMissed = (list) => {
 
   <section v-if="changes.length" class="changes">
     <div class="changes__head">
-      <b>上次看过以后的变化 <span class="group__n">{{ changes.length }}</span></b>
+      <b>上次看过以后的变化 <span class="count">{{ changes.length }}</span></b>
       <button type="button" class="a-link" @click="markAllSeen">知道了</button>
     </div>
     <ul class="changes__list">
@@ -212,8 +208,8 @@ const markAllMissed = (list) => {
   <section v-if="todo.length || later.length" class="group">
     <h2 class="group__title">
       <button type="button" class="group__toggle" :aria-expanded="!closed.has('todo')" @click="toggleGroup('todo')">
-        要做的事 <span class="group__n">{{ todo.length + later.length }}</span>
-        <span class="group__arrow" :class="{ 'is-closed': closed.has('todo') }" aria-hidden="true">›</span>
+        要做的事 <span class="count">{{ todo.length + later.length }}</span>
+        <span class="chev group__arrow" :class="{ 'is-closed': closed.has('todo') }" aria-hidden="true">›</span>
       </button>
     </h2>
     <p v-if="closed.has('todo')" class="group__hint">{{ nextText(todoView.next) || '点开看全部' }}</p>
@@ -263,8 +259,8 @@ const markAllMissed = (list) => {
     </template>
   </section>
 
-  <details v-if="undatedTodo.length" class="fold-group">
-    <summary>还没写期限的 <span class="group__n">{{ undatedTodo.length }}</span></summary>
+  <details v-if="undatedTodo.length" class="sec fold-group">
+    <summary>还没写期限的 <span class="count">{{ undatedTodo.length }}</span></summary>
     <ul class="items">
       <li v-for="x in undatedTodo" :key="x.key" class="item">
         <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
@@ -282,8 +278,8 @@ const markAllMissed = (list) => {
     </ul>
   </details>
 
-  <details v-if="later.length" class="fold-group">
-    <summary>两周以后才截止的 <span class="group__n">{{ later.length }}</span></summary>
+  <details v-if="later.length" class="sec fold-group">
+    <summary>两周以后才截止的 <span class="count">{{ later.length }}</span></summary>
     <ul class="items">
       <li v-for="x in later" :key="x.key" class="item">
         <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
@@ -304,8 +300,8 @@ const markAllMissed = (list) => {
   <section v-if="going.length" class="group">
     <h2 class="group__title">
       <button type="button" class="group__toggle" :aria-expanded="!closed.has('going')" @click="toggleGroup('going')">
-        要去的 <span class="group__n">{{ going.length }}</span>
-        <span class="group__arrow" :class="{ 'is-closed': closed.has('going') }" aria-hidden="true">›</span>
+        要去的 <span class="count">{{ going.length }}</span>
+        <span class="chev group__arrow" :class="{ 'is-closed': closed.has('going') }" aria-hidden="true">›</span>
       </button>
     </h2>
     <p v-if="closed.has('going')" class="group__hint">{{ nextText(goingView.next) || '点开看全部' }}</p>
@@ -357,8 +353,8 @@ const markAllMissed = (list) => {
     </template>
   </section>
 
-  <details v-if="items.waiting.length" class="fold-group">
-    <summary>⏳ 做完了，等结果（{{ items.waiting.length }}）</summary>
+  <details v-if="items.waiting.length" class="sec fold-group">
+    <summary>做完了，等结果 <span class="count">{{ items.waiting.length }}</span></summary>
     <ul class="items">
       <li v-for="x in items.waiting" :key="x.key" class="item">
         <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
@@ -384,8 +380,8 @@ const markAllMissed = (list) => {
     </ul>
   </details>
 
-  <details v-if="unscheduled.length" class="fold-group">
-    <summary>🗓 日程还没定的活动 / 面试（{{ unscheduled.length }}）</summary>
+  <details v-if="unscheduled.length" class="sec fold-group">
+    <summary>日程还没定的活动 / 面试 <span class="count">{{ unscheduled.length }}</span></summary>
     <ul class="items">
       <li v-for="x in unscheduled" :key="x.key" class="item">
         <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
@@ -460,21 +456,6 @@ const markAllMissed = (list) => {
   font-weight: 600;
 }
 
-.group__n {
-  display: inline-block;
-  min-width: 22px;
-  margin-left: 6px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--c-soft);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 20px;
-  text-align: center;
-  color: var(--c-ink-soft);
-  vertical-align: 1px;
-}
-
 .group__title {
   margin-bottom: 8px;
   font-family: var(--font-sans);
@@ -497,24 +478,14 @@ const markAllMissed = (list) => {
 }
 
 .group__arrow {
-  display: inline-block;
   margin-left: 8px;
-  font-size: 18px;
-  line-height: 1;
-  color: var(--c-muted);
-  transform: rotate(90deg);
-  transition: transform 0.15s;
-}
-
-.group__arrow.is-closed {
-  transform: none;
 }
 
 .changes {
   margin-bottom: 18px;
   padding: 12px 16px;
   border-radius: 16px;
-  background: var(--c-accent-bg);
+  background: var(--c-blue-bg);
 }
 
 .changes__head {
@@ -573,7 +544,7 @@ const markAllMissed = (list) => {
   color: var(--c-muted);
 }
 
-.kind--本選考 { background: var(--c-accent-bg); color: var(--c-accent); }
+.kind--本選考 { background: var(--c-blue-bg); color: var(--c-blue); }
 .kind--インターン { background: var(--c-orange-bg); color: var(--c-orange); }
 
 .group__more {
@@ -607,7 +578,6 @@ const markAllMissed = (list) => {
 .item--past .item__main { filter: grayscale(1); color: var(--c-muted); }
 .item--past .item__name,
 .item--past .item__when b { color: var(--c-muted); }
-.group--muted .item { opacity: 0.85; }
 
 .item__main {
   display: flex;
@@ -693,36 +663,13 @@ const markAllMissed = (list) => {
 /* 收起来的分组：等结果、日程还没定 */
 .fold-group {
   margin-bottom: 14px;
-  border-radius: 16px;
-  background: var(--c-white);
-  box-shadow: var(--shadow-card);
 }
 
 .fold-group > summary {
-  display: flex;
-  align-items: center;
+  gap: 0;
   padding: 12px 16px;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
   color: var(--c-muted);
-  cursor: pointer;
-  list-style: none;
-}
-
-.fold-group > summary::-webkit-details-marker {
-  display: none;
-}
-
-.fold-group > summary::after {
-  content: '›';
-  margin-left: auto;
-  font-size: 18px;
-  line-height: 1;
-  transition: transform 0.15s;
-}
-
-.fold-group[open] > summary::after {
-  transform: rotate(90deg);
 }
 
 .fold-group .items {

@@ -2,6 +2,7 @@
 import { computed, onMounted, watch, watchEffect } from 'vue'
 import { initSeen } from './changes'
 import './admin.css'
+import AddFab from './AddFab.vue'
 import Agenda from './Agenda.vue'
 import CompanyEdit from './CompanyEdit.vue'
 import CompanyList from './CompanyList.vue'
@@ -54,6 +55,8 @@ const tabs = [
 ]
 // 编辑页（底部有「保存」栏）：手机上收起底部标签栏
 const editing = computed(() => route.parts[1] === 'new' || route.parts[2] === 'edit')
+// 右下角「＋」：待办、日历、公司这几页的首页才显示（备忘页有自己的新增，详情 / 编辑页不需要）
+const showFab = computed(() => ['home', 'cal', 'c'].includes(tab.value) && !route.parts[1] && route.parts[0] !== 's')
 
 // 当前页面：[section, id, action]
 const page = computed(() => {
@@ -73,7 +76,7 @@ const page = computed(() => {
     return { is: CompanyView, props: { id } }
   }
   if (id === 'new' || action === 'edit')
-    return { is: SelectionEdit, props: { id: id === 'new' ? '' : id, companyId: route.query.company ?? '' } }
+    return { is: SelectionEdit, props: { id: id === 'new' ? '' : id, companyId: route.query.company ?? '', kind: route.query.kind ?? '' } }
   return { is: SelectionView, props: { id } }
 })
 </script>
@@ -116,5 +119,6 @@ const page = computed(() => {
       <p v-else-if="!state.snap" class="state">读取中…</p>
       <component :is="page.is" v-else v-bind="page.props" :key="route.parts.join('/')" />
     </main>
+    <AddFab v-if="showFab && state.snap" />
   </div>
 </template>

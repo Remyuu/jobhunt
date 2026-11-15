@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import AppealCard from './AppealCard.vue'
 import Fold from './Fold.vue'
 import ImageList from './ImageList.vue'
 import StageGrid from './StageGrid.vue'
@@ -24,7 +25,7 @@ const sections = computed(() => {
     .map((s) => ({
       ...s,
       items: s.fields
-        .filter((f) => !hidden.has(f.key) && c.fields?.[f.key]?.trim() && !['url', 'recruitUrl'].includes(f.key))
+        .filter((f) => !hidden.has(f.key) && c.fields?.[f.key]?.trim() && !['url', 'recruitUrl', 'appeal'].includes(f.key))
         .map((f) => ({ ...f, value: fieldText(f, c.fields[f.key].trim()) })),
     }))
     .filter((s) => s.items.length)
@@ -70,6 +71,9 @@ const link = (key) => company.value.fields?.[key]?.trim()
     </ul>
     <button type="button" class="a-link" @click="go(`/s/new?company=${company.id}`)">＋ 给这家公司新增选考</button>
     <StageSheet :sel-id="picked?.sel" :stage-id="picked?.stage" @close="picked = null" @more="go(`/s/${picked.sel}`)" />
+
+    <p class="section-label">我看中这家的点</p>
+    <AppealCard :company="company" />
 
     <template v-if="company.note?.trim()">
       <p class="section-label">笔记</p>

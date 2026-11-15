@@ -1,13 +1,18 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import ImageList from './ImageList.vue'
 import More from './More.vue'
-import { kinds, stagePresets, templates } from './config'
+import { defaultFlow, kinds, stagePresets, templates } from './config'
 import { back, go, useLeaveGuard } from './router'
 import { commit, companies, companyName, ensureCompany, findSelection, state, uid } from './store'
 
-// id 为空 = 新增；companyId 是从公司页点「新增选考」时带过来的
-const props = defineProps({ id: { type: String, default: '' }, companyId: { type: String, default: '' } })
+// id 为空 = 新增；companyId 是从公司页点「新增选考」时带过来的；kind 是右下角「＋」里选的种类
+const props = defineProps({ id: { type: String, default: '' }, companyId: { type: String, default: '' }, kind: { type: String, default: '' } })
+
+const newStage = (name) => ({ id: uid(), name, status: 'todo', date: '', time: '', format: '', place: '', prep: '', memo: '' })
+// 新增时按种类带上默认流程（config.js 的 defaultFlow），之后随便删改
+const flowOf = (kind) => (defaultFlow[kind] ?? []).map(newStage)
+const startKind = kinds.includes(props.kind) ? props.kind : '本選考'
 
 const original = props.id ? findSelection(props.id) : null
 const form = ref(
@@ -15,9 +20,9 @@ const form = ref(
     ? { ...JSON.parse(JSON.stringify(original)), company: companyName(original.companyId) }
     : {
         company: props.companyId ? companyName(props.companyId) : '',
-        kind: '本選考',
+        kind: startKind,
         course: '',
-        stages: [],
+        stages: flowOf(startKind),
         mypage: '',
         mypageId: '',
         notes: '',
@@ -35,7 +40,14 @@ const isNewCompany = computed(() => {
   return !!name && !companies.value.some((c) => c.name.trim() === name)
 })
 
-const newStage = (name) => ({ id: uid(), name, status: 'todo', date: '', time: '', format: '', place: '', prep: '', memo: '' })
+// 新增时换了种类：流程还是上一个种类的默认（没动过）就跟着换
+const sameNames = (stages, kind) => stages.map((s) => s.name).join('|') === (defaultFlow[kind] ?? []).join('|')
+watch(
+  () => form.value.kind,
+  (kind, prev) => {
+    if (!original && sameNames(form.value.stages, prev)) form.value.stages = flowOf(kind)
+  },
+)
 const has = (name) => form.value.stages.some((s) => s.name === name)
 const togglePreset = (name) => {
   if (has(name)) form.value.stages = form.value.stages.filter((s) => s.name !== name || s.status !== 'todo' || s.date)
@@ -91,7 +103,7 @@ const finishRename = (st) => {
   st.name = st.name.trim() || '未命名'
   renaming.value = ''
 }
-const showPresets = ref(!original?.stages?.length)
+const showPresets = ref(!form.value.stages.length)
 
 const save = async () => {
   const { company, ...data } = form.value

@@ -83,7 +83,7 @@ export function ensureCompany(companies, name) {
 }
 
 export const filledCount = (c) => companyFields.filter((f) => c.fields?.[f.key]?.trim()).length
-export const isBlankCompany = (c) => !c.priority && !filledCount(c) && !c.events?.length && !c.note?.trim() && !c.images?.length
+const isBlankCompany = (c) => !c.priority && !filledCount(c) && !c.events?.length && !c.note?.trim() && !c.images?.length
 
 // 自动建的空白公司，没有选考再用它时一起删掉（自己手动建的不删）
 function pruneCompanies(selections, companies) {

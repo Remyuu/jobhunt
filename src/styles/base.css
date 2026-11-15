@@ -2,16 +2,17 @@
 
 :root {
   --c-white: #ffffff;
-  --c-cream: #f4f5f7; /* 页面底色：浅灰（变量名沿用旧的） */
-  --c-ink: #16181d;
-  --c-ink-soft: #3d4250;
-  --c-muted: #676c78; /* 小字也够清楚：在浅灰底、白卡片上对比度都 ≥ 4.5 */
-  --c-line: rgba(22, 24, 29, 0.09);
-  --c-soft: #eceef2; /* 灰掉的卡片、按下的底色 */
-  --c-accent: #4f46e5; /* 主色：蓝紫 */
-  --c-accent-bg: #eef0ff;
-  --shadow-card: 0 1px 2px rgba(22, 24, 29, 0.04), 0 2px 8px rgba(22, 24, 29, 0.05);
-  --shadow-pop: 0 4px 24px rgba(22, 24, 29, 0.12);
+  --c-cream: #faf8f5; /* 页面底色：米色，比冷灰护眼 */
+  --c-ink: #1d1b19;
+  --c-ink-soft: #3d3a36;
+  --c-muted: #6f6a64; /* 小字也够清楚：在米色底、白卡片、灰卡片上对比度都 ≥ 4.5 */
+  --c-line: rgba(29, 27, 25, 0.1);
+  --c-soft: #f1eee9; /* 灰掉的卡片、按下的底色 */
+  --c-accent: #1d1b19; /* 主色：深墨色（主按钮、选中） */
+  --c-accent-hover: #3d3a36;
+  --c-accent-bg: #f0ece6;
+  --shadow-card: 0 1px 2px rgba(60, 45, 30, 0.04), 0 2px 8px rgba(60, 45, 30, 0.05);
+  --shadow-pop: 0 6px 24px rgba(60, 45, 30, 0.16);
 
   /* 中文、日文用系统自带的字体（苹方、ヒラギノ），不从网上下载：CJK 网页字体很大，会拖慢打开速度
      标题也用黑体：以前标题是宋体衬线，和正文混在一起显得乱 */

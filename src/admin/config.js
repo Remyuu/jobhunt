@@ -3,8 +3,6 @@
 
 // インターン 包括 1day 的仕事体験；イベント = 说明会、座谈会、联系 agent 等不算选考的事
 export const kinds = ['本選考', 'インターン', 'イベント']
-// 旧数据里的种类 → 现在的三种
-export const kindOf = (k) => (kinds.includes(k) ? k : k === '仕事体験' ? 'インターン' : 'イベント')
 
 // 环节的状态；ended 表示这条选考到此结束
 // 没有「通过」：做完就是完成；在哪一步被刷掉就在那一步记 out；自己不去是辞退，没赶上是错过
@@ -44,6 +42,7 @@ export const statusLabel = (key) => stageStatuses.find((s) => s.key === key)?.la
 export const stagePresets = [
   '说明会',
   'ES',
+  '適性検査',
   'Webテスト',
   'SPI',
   '玉手箱',
@@ -59,10 +58,17 @@ export const stagePresets = [
   '参加',
 ]
 
+// 新增选考时默认带上的流程（之后在编辑页里删、改名、拖动换顺序都行）
+export const defaultFlow = {
+  本選考: ['ES', '適性検査', '一次面接', '二次面接', '三次面接', '内々定'],
+  インターン: ['ES', '適性検査', '面接', 'インターン参加'],
+}
+
 export const templates = [
-  { name: '本選考·标准', stages: ['ES', 'Webテスト', '一次面接', '二次面接', '最终面接', '内々定'] },
+  { name: '本選考·标准', stages: ['ES', '適性検査', '一次面接', '二次面接', '三次面接', '内々定'] },
+  { name: '本選考·Webテスト', stages: ['ES', 'Webテスト', '一次面接', '二次面接', '最终面接', '内々定'] },
   { name: '只有面接', stages: ['一次面接', '最终面接', '内々定'] },
-  { name: 'インターン', stages: ['ES', '面接', '参加'] },
+  { name: 'インターン', stages: ['ES', '適性検査', '面接', 'インターン参加'] },
   { name: '1day 仕事体験', stages: ['申込', '参加'] },
   { name: 'イベント', stages: ['予約', '参加'] },
 ]
@@ -82,6 +88,8 @@ export const companySections = [
       { key: 'employees', label: '员工数' },
       { key: 'url', label: '公司 HP', url: true },
       { key: 'recruitUrl', label: '採用 HP', url: true },
+      // 写 ES 时记下来的「我看中这家的点」：公司页上有单独的小卡片，可以直接改
+      { key: 'appeal', label: '我看中的点', long: true },
     ],
   },
   {
