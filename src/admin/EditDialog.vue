@@ -17,7 +17,11 @@ watch(
     await nextTick()
     const el = dialog.value
     if (!el) return
-    if (open && !el.open) el.showModal()
+    if (open && !el.open) {
+      el.showModal()
+      // 打开时浏览器会把焦点放在右上角的「×」上，手机上会显示一圈蓝框；改成让整个面板拿焦点
+      el.focus()
+    }
     if (!open && el.open) el.close()
     document.documentElement.style.overflow = open ? 'hidden' : ''
   },
@@ -29,7 +33,7 @@ const onClick = (e) => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="sheet" @click="onClick" @cancel.prevent="emit('close')">
+  <dialog ref="dialog" class="sheet" tabindex="-1" @click="onClick" @cancel.prevent="emit('close')">
     <form v-if="open" class="sheet__card" @submit.prevent="emit('save')">
       <header class="sheet__head">
         <h2 class="sheet__title">{{ title }}</h2>
@@ -86,6 +90,10 @@ const onClick = (e) => {
   font-family: var(--font-sans);
   font-size: 18px;
   font-weight: 600;
+}
+
+.sheet:focus {
+  outline: none;
 }
 
 .sheet__close {
