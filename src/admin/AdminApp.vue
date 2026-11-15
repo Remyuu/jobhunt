@@ -45,12 +45,15 @@ const parent = computed(() => {
   }
   return `/${section}`
 })
+// icon：手机底部标签栏的图标（24×24 线条）
 const tabs = [
-  { key: 'home', path: '/', label: '待办' },
-  { key: 'cal', path: '/cal', label: '日历' },
-  { key: 'c', path: '/c', label: '公司' },
-  { key: 'm', path: '/m', label: '备忘' },
+  { key: 'home', path: '/', label: '待办', icon: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2' },
+  { key: 'cal', path: '/cal', label: '日历', icon: 'M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 3v4M16 3v4' },
+  { key: 'c', path: '/c', label: '公司', icon: 'M4 21V6a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v15M14 10h5a1 1 0 0 1 1 1v10M3 21h18M8 9h2M8 13h2M8 17h2' },
+  { key: 'm', path: '/m', label: '备忘', icon: 'M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 12h6M9 16h4' },
 ]
+// 编辑页（底部有「保存」栏）：手机上收起底部标签栏
+const editing = computed(() => route.parts[1] === 'new' || route.parts[2] === 'edit')
 
 // 当前页面：[section, id, action]
 const page = computed(() => {
@@ -76,7 +79,7 @@ const page = computed(() => {
 </script>
 
 <template>
-  <div class="admin">
+  <div class="admin" :class="{ 'admin--editing': editing }">
     <header class="top">
       <div class="top__inner">
         <button v-if="parent" type="button" class="top__back" @click="back(parent)">‹ 返回</button>
@@ -94,6 +97,9 @@ const page = computed(() => {
           :aria-current="tab === t.key ? 'page' : null"
           @click="go(t.path)"
         >
+          <svg class="tabs__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path :d="t.icon" />
+          </svg>
           {{ t.label }}<span v-if="t.key === 'home' && urgent" class="tabs__badge">{{ urgent }}</span
           ><span v-else-if="t.key === 'home' && overdue" class="tabs__dot" :title="`有 ${overdue} 件过了时间还没处理`" :aria-label="`有 ${overdue} 件过了时间还没处理`" />
         </button>

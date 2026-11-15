@@ -212,8 +212,8 @@ const legend = [
 
 .mcal {
   padding: 12px;
-  border: 1px solid var(--c-line);
-  border-radius: 14px;
+  border-radius: 18px;
+  box-shadow: var(--shadow-card);
   background: var(--c-white);
 }
 
@@ -302,14 +302,14 @@ const legend = [
 }
 
 .cell.is-today .cell__day {
-  background: var(--c-ink);
+  background: var(--c-accent);
   color: var(--c-white);
   font-weight: 600;
 }
 
 .cell.is-picked {
-  border-color: var(--c-ink);
-  background: #f3f1ee;
+  border-color: var(--c-accent);
+  background: var(--c-accent-bg);
 }
 
 .cell__dots {
@@ -336,7 +336,7 @@ const legend = [
 .tone--result { --tone: var(--c-green); --tone-bg: var(--c-green-bg); }
 .tone--done,
 .tone--past,
-.tone--off { --tone: #b3ada5; --tone-bg: #f3f1ee; }
+.tone--off { --tone: #b3ada5; --tone-bg: var(--c-soft); }
 
 .dot { background: var(--tone); }
 
@@ -392,7 +392,7 @@ const legend = [
     border: none;
     border-right: 1px solid var(--c-line);
     border-bottom: 1px solid var(--c-line);
-    box-shadow: inset 0 0 0 2px var(--c-ink);
+    box-shadow: inset 0 0 0 2px var(--c-accent);
   }
 
   .cell__dots {
@@ -480,8 +480,9 @@ const legend = [
 .ditem__co {
   flex: none;
   padding: 0 12px;
-  border: 1px solid var(--c-line);
-  border-radius: 12px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
   background: var(--c-white);
   font: inherit;
   font-size: 13px;
@@ -505,8 +506,9 @@ const legend = [
   width: 100%;
   padding: 10px 12px 10px 0;
   overflow: hidden;
-  border: 1px solid var(--c-line);
-  border-radius: 12px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
   background: var(--c-white);
   font: inherit;
   text-align: left;
@@ -559,7 +561,7 @@ const legend = [
 .ditem--done,
 .ditem--past,
 .ditem--off {
-  background: #f3f1ee;
+  background: var(--c-soft);
 }
 
 .ditem--done .ditem__what,

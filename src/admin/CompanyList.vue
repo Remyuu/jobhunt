@@ -144,8 +144,8 @@ const fieldOf = (c, key) => {
     <button type="button" class="a-btn" @click="go('/c/new')">＋ 新增公司</button>
     <span class="toolbar__space" />
     <div v-if="companies.length" class="seg">
-      <button type="button" :aria-pressed="view === 'board'" title="看板" @click="view = 'board'">▦ 看板</button>
-      <button type="button" :aria-pressed="view === 'table'" title="表格" @click="view = 'table'">☰ 表格</button>
+      <button type="button" :aria-pressed="view === 'board'" title="看板" @click="view = 'board'">看板</button>
+      <button type="button" :aria-pressed="view === 'table'" title="表格" @click="view = 'table'">表格</button>
     </div>
   </div>
   <div class="searchbar">
@@ -179,8 +179,9 @@ const fieldOf = (c, key) => {
       <section v-for="col in board" :key="col.key" class="col" :class="{ 'is-folded': isFolded(col.key) }">
         <h2 class="col__title">
           <button type="button" class="col__toggle" :aria-expanded="!isFolded(col.key)" @click="toggleCol(col.key)">
-            <span class="col__arrow" aria-hidden="true">{{ isFolded(col.key) ? '▸' : '▾' }}</span>{{ col.title }}
+            {{ col.title }}
             <span class="col__n">{{ col.items.length }}</span>
+            <span class="col__arrow" aria-hidden="true">›</span>
           </button>
         </h2>
         <p v-if="col.hint" class="col__hint">{{ col.hint }}</p>
@@ -213,7 +214,7 @@ const fieldOf = (c, key) => {
     </div>
 
     <details v-if="ended.length" class="ended">
-      <summary>已结束（{{ ended.length }}）</summary>
+      <summary>已结束 <span class="col__n">{{ ended.length }}</span></summary>
       <ul class="cards">
         <li v-for="{ c, sels } in ended" :key="c.id">
           <article class="card card--dim card--stamped" @click="go(`/c/${c.id}`)">
@@ -286,9 +287,10 @@ const fieldOf = (c, key) => {
   align-items: center;
   gap: 6px;
   padding: 6px 14px 6px 12px;
-  border: 1px solid var(--c-line);
+  border: 1px solid transparent;
   border-radius: 999px;
   background: var(--c-white);
+  box-shadow: var(--shadow-card);
   font: inherit;
   font-size: 14px;
   white-space: nowrap;
@@ -315,9 +317,9 @@ const fieldOf = (c, key) => {
 .tile--offer { --tone: var(--c-green); }
 
 .tile[aria-pressed='true'] {
-  border-color: var(--c-ink);
-  background: var(--c-ink);
-  color: var(--c-cream);
+  border-color: var(--c-accent);
+  background: var(--c-accent);
+  color: #fff;
 }
 
 .tile[aria-pressed='true'] b {
@@ -408,22 +410,22 @@ const fieldOf = (c, key) => {
 
   .col {
     padding: 10px;
-    border-radius: 14px;
-    background: var(--c-cream);
+    border-radius: 16px;
+    background: var(--c-soft);
   }
 }
 
 .col__title {
-  margin-bottom: 2px;
+  margin-bottom: 4px;
   font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
 }
 
 /* 整个标题行都能点：收起 / 展开这一列 */
 .col__toggle {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 4px;
   width: 100%;
   margin: -4px 0;
@@ -437,23 +439,46 @@ const fieldOf = (c, key) => {
 }
 
 .col__arrow {
-  width: 1.1em;
-  font-size: 13px;
-  color: var(--c-ink-soft);
+  margin-left: auto;
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 400;
+  color: var(--c-muted);
+  transform: rotate(90deg);
+  transition: transform 0.15s;
 }
 
-.col__toggle .col__n {
-  margin-left: 2px;
+/* 收起的一列：一张白色横条，点开 */
+.col.is-folded .col__arrow {
+  transform: none;
+}
+
+.col.is-folded .col__toggle {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--c-white);
+  box-shadow: var(--shadow-card);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .col.is-folded .col__hint {
-  margin-bottom: 0;
+  display: none;
 }
 
 .col__n {
-  margin-left: 4px;
-  font-weight: 400;
-  color: var(--c-muted);
+  display: inline-block;
+  min-width: 22px;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--c-soft);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  color: var(--c-ink-soft);
 }
 
 .col__hint,
@@ -491,11 +516,34 @@ const fieldOf = (c, key) => {
 }
 
 .ended > summary {
+  display: flex;
+  align-items: center;
   margin-bottom: 10px;
-  font-size: 14px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--c-white);
+  box-shadow: var(--shadow-card);
+  font-size: 15px;
   font-weight: 600;
   color: var(--c-muted);
+  list-style: none;
   cursor: pointer;
+}
+
+.ended > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ended > summary::after {
+  content: '›';
+  margin-left: auto;
+  font-size: 18px;
+  font-weight: 400;
+  transition: transform 0.15s;
+}
+
+.ended[open] > summary::after {
+  transform: rotate(90deg);
 }
 
 .blank {

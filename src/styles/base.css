@@ -2,15 +2,21 @@
 
 :root {
   --c-white: #ffffff;
-  --c-cream: #faf8f5;
-  --c-ink: #111111;
-  --c-ink-soft: #3a3a3a;
-  --c-muted: #706c67; /* 小字也够清楚：在米色底、白卡片、灰卡片上对比度都 ≥ 4.5 */
-  --c-line: rgba(17, 17, 17, 0.12);
+  --c-cream: #f4f5f7; /* 页面底色：浅灰（变量名沿用旧的） */
+  --c-ink: #16181d;
+  --c-ink-soft: #3d4250;
+  --c-muted: #676c78; /* 小字也够清楚：在浅灰底、白卡片上对比度都 ≥ 4.5 */
+  --c-line: rgba(22, 24, 29, 0.09);
+  --c-soft: #eceef2; /* 灰掉的卡片、按下的底色 */
+  --c-accent: #4f46e5; /* 主色：蓝紫 */
+  --c-accent-bg: #eef0ff;
+  --shadow-card: 0 1px 2px rgba(22, 24, 29, 0.04), 0 2px 8px rgba(22, 24, 29, 0.05);
+  --shadow-pop: 0 4px 24px rgba(22, 24, 29, 0.12);
 
-  /* 中文、日文用系统自带的字体（苹方、ヒラギノ、宋体），不从网上下载：CJK 网页字体很大，会拖慢打开速度 */
-  --font-serif: 'Playfair Display', 'Songti SC', 'Hiragino Mincho ProN', 'Noto Serif CJK SC', 'SimSun', Georgia, serif;
-  --font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans CJK SC', 'Microsoft YaHei', system-ui, sans-serif;
+  /* 中文、日文用系统自带的字体（苹方、ヒラギノ），不从网上下载：CJK 网页字体很大，会拖慢打开速度
+     标题也用黑体：以前标题是宋体衬线，和正文混在一起显得乱 */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Inter', 'PingFang SC', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans CJK SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-serif: var(--font-sans);
 }
 
 *,
@@ -40,7 +46,8 @@ h3 {
   margin: 0;
   font-family: var(--font-serif);
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
 p {

@@ -188,7 +188,7 @@ const markAllMissed = (list) => {
 
   <section v-if="changes.length" class="changes">
     <div class="changes__head">
-      <b>🔔 上次看过以后的变化 <span class="group__n">{{ changes.length }}</span></b>
+      <b>上次看过以后的变化 <span class="group__n">{{ changes.length }}</span></b>
       <button type="button" class="a-link" @click="markAllSeen">知道了</button>
     </div>
     <ul class="changes__list">
@@ -212,8 +212,8 @@ const markAllMissed = (list) => {
   <section v-if="todo.length || later.length" class="group">
     <h2 class="group__title">
       <button type="button" class="group__toggle" :aria-expanded="!closed.has('todo')" @click="toggleGroup('todo')">
-        ⏰ 要做的事 <span class="group__n">{{ todo.length + later.length }}</span>
-        <span class="group__arrow" aria-hidden="true">{{ closed.has('todo') ? '▸' : '▾' }}</span>
+        要做的事 <span class="group__n">{{ todo.length + later.length }}</span>
+        <span class="group__arrow" :class="{ 'is-closed': closed.has('todo') }" aria-hidden="true">›</span>
       </button>
     </h2>
     <p v-if="closed.has('todo')" class="group__hint">{{ nextText(todoView.next) || '点开看全部' }}</p>
@@ -264,7 +264,7 @@ const markAllMissed = (list) => {
   </section>
 
   <details v-if="undatedTodo.length" class="fold-group">
-    <summary>📝 还没写期限的（{{ undatedTodo.length }}）</summary>
+    <summary>还没写期限的 <span class="group__n">{{ undatedTodo.length }}</span></summary>
     <ul class="items">
       <li v-for="x in undatedTodo" :key="x.key" class="item">
         <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
@@ -283,7 +283,7 @@ const markAllMissed = (list) => {
   </details>
 
   <details v-if="later.length" class="fold-group">
-    <summary>⏰ 两周以后才截止的（{{ later.length }}）</summary>
+    <summary>两周以后才截止的 <span class="group__n">{{ later.length }}</span></summary>
     <ul class="items">
       <li v-for="x in later" :key="x.key" class="item">
         <button type="button" class="item__main" @click="go(`/s/${x.sel.id}`)">
@@ -304,8 +304,8 @@ const markAllMissed = (list) => {
   <section v-if="going.length" class="group">
     <h2 class="group__title">
       <button type="button" class="group__toggle" :aria-expanded="!closed.has('going')" @click="toggleGroup('going')">
-        📍 要去的 <span class="group__n">{{ going.length }}</span>
-        <span class="group__arrow" aria-hidden="true">{{ closed.has('going') ? '▸' : '▾' }}</span>
+        要去的 <span class="group__n">{{ going.length }}</span>
+        <span class="group__arrow" :class="{ 'is-closed': closed.has('going') }" aria-hidden="true">›</span>
       </button>
     </h2>
     <p v-if="closed.has('going')" class="group__hint">{{ nextText(goingView.next) || '点开看全部' }}</p>
@@ -461,19 +461,27 @@ const markAllMissed = (list) => {
 }
 
 .group__n {
-  margin-left: 4px;
-  font-weight: 400;
+  display: inline-block;
+  min-width: 22px;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--c-soft);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  color: var(--c-ink-soft);
+  vertical-align: 1px;
 }
 
 .group__title {
   margin-bottom: 8px;
   font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--c-muted);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--c-ink);
 }
-
-.group__title { color: var(--c-orange); }
 
 /* 标题本身就是折叠按钮 */
 .group__toggle {
@@ -489,17 +497,24 @@ const markAllMissed = (list) => {
 }
 
 .group__arrow {
-  margin-left: 6px;
-  font-size: 11px;
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 18px;
+  line-height: 1;
   color: var(--c-muted);
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+
+.group__arrow.is-closed {
+  transform: none;
 }
 
 .changes {
-  margin-bottom: 16px;
-  padding: 10px 14px;
-  border: 1px solid #cfe0f7;
-  border-radius: 14px;
-  background: var(--c-blue-bg);
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--c-accent-bg);
 }
 
 .changes__head {
@@ -548,8 +563,8 @@ const markAllMissed = (list) => {
 .kind {
   display: inline-block;
   margin-right: 6px;
-  padding: 0 6px;
-  border-radius: 6px;
+  padding: 0 8px;
+  border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
   line-height: 18px;
@@ -558,7 +573,7 @@ const markAllMissed = (list) => {
   color: var(--c-muted);
 }
 
-.kind--本選考 { background: var(--c-blue-bg); color: var(--c-blue); }
+.kind--本選考 { background: var(--c-accent-bg); color: var(--c-accent); }
 .kind--インターン { background: var(--c-orange-bg); color: var(--c-orange); }
 
 .group__more {
@@ -578,17 +593,17 @@ const markAllMissed = (list) => {
 }
 
 .item {
-  border: 1px solid var(--c-line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--c-white);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 
 /* 左边的色条用内阴影画，不占宽度，和别的卡片对齐 */
-.item--red { border-color: #f1b8b3; box-shadow: inset 4px 0 0 var(--c-red); }
-.item--orange { box-shadow: inset 4px 0 0 #e9a03b; }
+.item--red { box-shadow: inset 4px 0 0 var(--c-red), var(--shadow-card); }
+.item--orange { box-shadow: inset 4px 0 0 #f59e0b, var(--shadow-card); }
 /* 错过时间的：整张灰掉，按钮照常能点（改期、错过了、已提交） */
-.item--past { background: #f3f1ee; box-shadow: inset 4px 0 0 #c9c4bd; }
+.item--past { background: var(--c-soft); box-shadow: inset 4px 0 0 #c3c7cf; }
 .item--past .item__main { filter: grayscale(1); color: var(--c-muted); }
 .item--past .item__name,
 .item--past .item__when b { color: var(--c-muted); }
@@ -678,13 +693,15 @@ const markAllMissed = (list) => {
 /* 收起来的分组：等结果、日程还没定 */
 .fold-group {
   margin-bottom: 14px;
-  border: 1px solid var(--c-line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--c-white);
+  box-shadow: var(--shadow-card);
 }
 
 .fold-group > summary {
-  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
   font-size: 14px;
   font-weight: 600;
   color: var(--c-muted);
@@ -697,11 +714,15 @@ const markAllMissed = (list) => {
 }
 
 .fold-group > summary::after {
-  content: ' ▾';
+  content: '›';
+  margin-left: auto;
+  font-size: 18px;
+  line-height: 1;
+  transition: transform 0.15s;
 }
 
 .fold-group[open] > summary::after {
-  content: ' ▴';
+  transform: rotate(90deg);
 }
 
 .fold-group .items {

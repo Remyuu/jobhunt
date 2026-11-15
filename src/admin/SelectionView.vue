@@ -330,7 +330,7 @@ const saveStage = async () => {
 
 .next--red { border-color: #f1b8b3; background: var(--c-red-bg); }
 .next--orange { border-color: #f5cf98; background: var(--c-orange-bg); }
-.next--past { color: var(--c-muted); background: #f3f1ee; }
+.next--past { color: var(--c-muted); background: var(--c-soft); }
 .next--muted { color: var(--c-muted); background: transparent; }
 .next__acts { flex-direction: row; gap: 6px; }
 

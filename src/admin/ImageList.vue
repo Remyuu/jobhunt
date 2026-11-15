@@ -141,7 +141,7 @@ const closeView = () => {
   border-radius: 50%;
   background: var(--c-ink);
   font-size: 11px;
-  color: var(--c-cream);
+  color: #fff;
   cursor: pointer;
 }
 

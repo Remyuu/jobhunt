@@ -164,7 +164,7 @@ const more = () => {
 .opt[aria-pressed='true'] {
   border-color: var(--c-ink);
   background: var(--c-ink);
-  color: var(--c-cream);
+  color: #fff;
 }
 
 .opt[aria-pressed='true'] .opt__icon {
