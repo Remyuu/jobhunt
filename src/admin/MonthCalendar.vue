@@ -132,7 +132,7 @@ const legend = [
       <QuickAdd :key="selected" :day="selected" />
     </div>
     <ul v-if="dayItems.length" class="day__list">
-      <li v-for="x in dayItems" :key="x.key">
+      <li v-for="x in dayItems" :key="x.key" class="day__row">
         <button type="button" class="ditem" :class="`ditem--${x.tone}`" @click="picked = { sel: x.sel.id, stage: x.st.id }">
           <span class="ditem__bar" :class="`tone--${x.tone}`" aria-hidden="true" />
           <span class="ditem__time">{{ x.time || '—' }}</span>
@@ -142,6 +142,8 @@ const legend = [
           </span>
           <span class="ditem__kind">{{ kindLabel(x) }}</span>
         </button>
+        <!-- 看公司信息（初任給、勤務地、笔记…） -->
+        <button type="button" class="ditem__co" :aria-label="`看 ${x.company} 的公司信息`" @click="go(`/c/${x.sel.companyId}`)">公司 ›</button>
       </li>
     </ul>
     <div v-if="upcoming.length" class="next">
@@ -470,8 +472,34 @@ const legend = [
   list-style: none;
 }
 
+.day__row {
+  display: flex;
+  gap: 6px;
+}
+
+.ditem__co {
+  flex: none;
+  padding: 0 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: var(--c-white);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--c-ink-soft);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .ditem__co:hover {
+    border-color: var(--c-ink);
+    color: var(--c-ink);
+  }
+}
+
 .ditem {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 10px;
   width: 100%;
