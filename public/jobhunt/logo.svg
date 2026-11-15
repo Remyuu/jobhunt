@@ -1,33 +1,47 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- 就活 logo：米色日历 + 勾（待办・日历）；日历头是リクルートスーツ的藏青，右上角一朵桜，右下角盖一个「内定」印章 -->
+  <!-- 就活 logo：穿リクルートスーツ的男女学生（圆头、点点眼、粉脸蛋的可爱插画风），背景飘桜 -->
   <defs>
-    <path id="petal" d="M0 0C-20 -14 -24 -42 -10 -58L0 -50L10 -58C24 -42 20 -14 0 0z"/>
+    <path id="petal" d="M0 0C-9 -6 -11 -19 -5 -26L0 -22L5 -26C11 -19 9 -6 0 0z"/>
   </defs>
-  <rect width="512" height="512" fill="#1d1b19"/>
-  <g transform="translate(244 262) scale(1.1) translate(-256 -255)">
-    <rect x="116" y="150" width="280" height="248" rx="44" fill="#faf8f5"/>
-    <path d="M116 194a44 44 0 0 1 44-44h192a44 44 0 0 1 44 44v24H116z" fill="#2b3a55"/>
-    <rect x="178" y="112" width="30" height="72" rx="15" fill="#faf8f5" stroke="#1d1b19" stroke-width="12"/>
-    <rect x="304" y="112" width="30" height="72" rx="15" fill="#faf8f5" stroke="#1d1b19" stroke-width="12"/>
-    <path d="M172 290l42 40 80-88" fill="none" stroke="#1d1b19" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
-    <!-- 内定 印章 -->
-    <g transform="rotate(-12 352 352)">
-      <circle cx="352" cy="352" r="58" fill="#c8372d" stroke="#1d1b19" stroke-width="12"/>
-      <circle cx="352" cy="352" r="44" fill="none" stroke="#faf8f5" stroke-width="4"/>
-      <text x="352" y="350" font-family="Hiragino Mincho ProN, Yu Mincho, serif" font-size="34" font-weight="700" fill="#faf8f5" text-anchor="middle">内</text>
-      <text x="352" y="382" font-family="Hiragino Mincho ProN, Yu Mincho, serif" font-size="34" font-weight="700" fill="#faf8f5" text-anchor="middle">定</text>
+  <rect width="512" height="512" fill="#fdf1dc"/>
+  <circle cx="256" cy="300" r="190" fill="#fbe3bd"/>
+  <g fill="#f7b5c6">
+    <use href="#petal" transform="translate(70 92) rotate(-20)"/>
+    <use href="#petal" transform="translate(448 84) rotate(30)"/>
+    <use href="#petal" transform="translate(462 214) rotate(-40)"/>
+    <use href="#petal" transform="translate(46 236) rotate(50)"/>
+  </g>
+
+  <g stroke="#3d302a" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+    <!-- 女生 -->
+    <g>
+      <path d="M262 306C246 232 262 148 340 148S434 232 418 306C404 318 386 312 378 300H302C294 312 276 318 262 306z" fill="#2a2522"/>
+      <path d="M262 560V392c0-34 26-58 60-58h28c34 0 60 24 60 58v168z" fill="#2b3a55"/>
+      <path d="M304 336l32 52 32-52z" fill="#ffffff"/>
+      <path d="M336 388v172M304 336l20 62M368 336l-20 62" fill="none" stroke-width="5"/>
+      <circle cx="336" cy="430" r="5" fill="#3d302a" stroke="none"/>
+      <circle cx="336" cy="466" r="5" fill="#3d302a" stroke="none"/>
+      <circle cx="340" cy="238" r="82" fill="#ffe3cc"/>
+      <path d="M258 250c-6-70 42-108 86-108 46 0 84 34 80 104-22-12-44-36-52-62-22 30-66 52-114 66z" fill="#2a2522"/>
+      <ellipse cx="312" cy="252" rx="6" ry="8" fill="#3d302a" stroke="none"/>
+      <ellipse cx="370" cy="252" rx="6" ry="8" fill="#3d302a" stroke="none"/>
+      <ellipse cx="294" cy="276" rx="13" ry="8" fill="#ffb1b1" stroke="none"/>
+      <ellipse cx="388" cy="276" rx="13" ry="8" fill="#ffb1b1" stroke="none"/>
+      <path d="M330 280q11 10 22 0" fill="none" stroke-width="6"/>
     </g>
-    <!-- 桜 -->
-    <g transform="translate(392 150)">
-      <circle r="52" fill="#1d1b19"/>
-      <g fill="#f6b6c8">
-        <use href="#petal"/>
-        <use href="#petal" transform="rotate(72)"/>
-        <use href="#petal" transform="rotate(144)"/>
-        <use href="#petal" transform="rotate(216)"/>
-        <use href="#petal" transform="rotate(288)"/>
-      </g>
-      <circle r="9" fill="#e0607e"/>
+    <!-- 男生 -->
+    <g>
+      <path d="M102 560V392c0-34 26-58 60-58h28c34 0 60 24 60 58v168z" fill="#2b3a55"/>
+      <path d="M144 336l32 56 32-56z" fill="#ffffff"/>
+      <path d="M176 350l-10 14 10 48 10-48z" fill="#d9443a" stroke-width="5"/>
+      <path d="M144 336l18 60M208 336l-18 60" fill="none" stroke-width="5"/>
+      <circle cx="172" cy="238" r="82" fill="#ffe3cc"/>
+      <path d="M90 246c-8-66 34-102 84-102 48 0 86 32 80 98-14-20-30-34-46-40-30 18-76 26-118 44z" fill="#2a2522"/>
+      <ellipse cx="144" cy="252" rx="6" ry="8" fill="#3d302a" stroke="none"/>
+      <ellipse cx="202" cy="252" rx="6" ry="8" fill="#3d302a" stroke="none"/>
+      <ellipse cx="126" cy="276" rx="13" ry="8" fill="#ffb1b1" stroke="none"/>
+      <ellipse cx="220" cy="276" rx="13" ry="8" fill="#ffb1b1" stroke="none"/>
+      <path d="M162 280q11 10 22 0" fill="none" stroke-width="6"/>
     </g>
   </g>
 </svg>
