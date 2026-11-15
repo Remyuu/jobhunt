@@ -10,6 +10,7 @@ export const state = reactive({
   error: '',
   notice: '',
   busy: false,
+  pickedDay: '', // 日历上选中的那天：右下角「记一件事」默认记在这天（离开日历清空）
 })
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)

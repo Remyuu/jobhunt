@@ -1,12 +1,11 @@
 <script setup>
 // 「日历」标签页：一个月一页，截止和要去的都放在格子里；点某天，下面列出那天的事
 // 手机上格子太窄，只画小圆点；宽屏直接写「13:00 公司 环节」
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watchEffect } from 'vue'
 import CalendarSubscribe from './CalendarSubscribe.vue'
-import QuickAdd from './QuickAdd.vue'
 import StageSheet from './StageSheet.vue'
 import { go } from './router'
-import { calendarItems, today } from './store'
+import { calendarItems, state, today } from './store'
 
 const weekday = ['一', '二', '三', '四', '五', '六', '日'] // 周一开头
 const pad = (n) => String(n).padStart(2, '0')
@@ -14,6 +13,9 @@ const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
 
 const todayStr = today()
 const selected = ref(todayStr)
+// 右下角「＋ 记一件事」默认记在选中的这天
+watchEffect(() => (state.pickedDay = selected.value))
+onUnmounted(() => (state.pickedDay = ''))
 const month = ref(todayStr.slice(0, 7)) // YYYY-MM
 
 const shift = (n) => {
@@ -129,7 +131,6 @@ const legend = [
         <h3 class="day__title">{{ dayTitle }}</h3>
         <p class="day__n">{{ dayItems.length ? `${dayItems.length} 件` : '这天没有安排' }}</p>
       </div>
-      <QuickAdd :key="selected" :day="selected" />
     </div>
     <ul v-if="dayItems.length" class="day__list">
       <li v-for="x in dayItems" :key="x.key" class="day__row">
@@ -286,8 +287,8 @@ const legend = [
 .cell__day {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
@@ -307,9 +308,10 @@ const legend = [
   font-weight: 600;
 }
 
-.cell.is-picked {
-  border-color: var(--c-accent);
-  background: var(--c-accent-bg);
+/* 选中的那天：数字外一圈细环（今天是实心圆，选中今天就只是实心圆），不再框住整个格子 */
+.cell.is-picked:not(.is-today) .cell__day {
+  box-shadow: inset 0 0 0 1.5px var(--c-accent);
+  font-weight: 600;
 }
 
 .cell__dots {
@@ -393,6 +395,10 @@ const legend = [
     border-right: 1px solid var(--c-line);
     border-bottom: 1px solid var(--c-line);
     box-shadow: inset 0 0 0 2px var(--c-accent);
+  }
+
+  .cell.is-picked:not(.is-today) .cell__day {
+    box-shadow: none;
   }
 
   .cell__dots {

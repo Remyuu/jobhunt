@@ -3,6 +3,7 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import QuickAdd from './QuickAdd.vue'
 import { go } from './router'
+import { state } from './store'
 
 const open = ref(false)
 const quick = ref(null)
@@ -45,7 +46,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey))
       </svg>
     </button>
   </div>
-  <QuickAdd ref="quick" bare />
+  <QuickAdd ref="quick" bare :day="state.pickedDay" />
 </template>
 
 <style scoped>
