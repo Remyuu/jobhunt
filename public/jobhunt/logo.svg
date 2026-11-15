@@ -1,47 +1,52 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- 就活 logo：穿リクルートスーツ的男女学生（圆头、点点眼、粉脸蛋的可爱插画风），背景飘桜 -->
+  <!-- 就活 logo：穿リクルートスーツ的学生，笑眯眯地举起「内定」通知，周围闪闪发光（可爱插画风，原创） -->
   <defs>
-    <path id="petal" d="M0 0C-9 -6 -11 -19 -5 -26L0 -22L5 -26C11 -19 9 -6 0 0z"/>
+    <path id="spark" d="M0 -22Q4 -4 22 0Q4 4 0 22Q-4 4 -22 0Q-4 -4 0 -22z"/>
   </defs>
-  <rect width="512" height="512" fill="#fdf1dc"/>
-  <circle cx="256" cy="300" r="190" fill="#fbe3bd"/>
-  <g fill="#f7b5c6">
-    <use href="#petal" transform="translate(70 92) rotate(-20)"/>
-    <use href="#petal" transform="translate(448 84) rotate(30)"/>
-    <use href="#petal" transform="translate(462 214) rotate(-40)"/>
-    <use href="#petal" transform="translate(46 236) rotate(50)"/>
+  <rect width="512" height="512" fill="#fff8ec"/>
+
+  <!-- 闪光 -->
+  <g fill="#f5c22b">
+    <use href="#spark" transform="translate(300 92) scale(1.1)"/>
+    <use href="#spark" transform="translate(70 110) scale(0.9)"/>
+    <use href="#spark" transform="translate(190 80) scale(0.8)"/>
+    <use href="#spark" transform="translate(476 300) scale(1)"/>
+    <use href="#spark" transform="translate(418 40) scale(0.7)"/>
   </g>
 
-  <g stroke="#3d302a" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
-    <!-- 女生 -->
-    <g>
-      <path d="M262 306C246 232 262 148 340 148S434 232 418 306C404 318 386 312 378 300H302C294 312 276 318 262 306z" fill="#2a2522"/>
-      <path d="M262 560V392c0-34 26-58 60-58h28c34 0 60 24 60 58v168z" fill="#2b3a55"/>
-      <path d="M304 336l32 52 32-52z" fill="#ffffff"/>
-      <path d="M336 388v172M304 336l20 62M368 336l-20 62" fill="none" stroke-width="5"/>
-      <circle cx="336" cy="430" r="5" fill="#3d302a" stroke="none"/>
-      <circle cx="336" cy="466" r="5" fill="#3d302a" stroke="none"/>
-      <circle cx="340" cy="238" r="82" fill="#ffe3cc"/>
-      <path d="M258 250c-6-70 42-108 86-108 46 0 84 34 80 104-22-12-44-36-52-62-22 30-66 52-114 66z" fill="#2a2522"/>
-      <ellipse cx="312" cy="252" rx="6" ry="8" fill="#3d302a" stroke="none"/>
-      <ellipse cx="370" cy="252" rx="6" ry="8" fill="#3d302a" stroke="none"/>
-      <ellipse cx="294" cy="276" rx="13" ry="8" fill="#ffb1b1" stroke="none"/>
-      <ellipse cx="388" cy="276" rx="13" ry="8" fill="#ffb1b1" stroke="none"/>
-      <path d="M330 280q11 10 22 0" fill="none" stroke-width="6"/>
-    </g>
-    <!-- 男生 -->
-    <g>
-      <path d="M102 560V392c0-34 26-58 60-58h28c34 0 60 24 60 58v168z" fill="#2b3a55"/>
-      <path d="M144 336l32 56 32-56z" fill="#ffffff"/>
-      <path d="M176 350l-10 14 10 48 10-48z" fill="#d9443a" stroke-width="5"/>
-      <path d="M144 336l18 60M208 336l-18 60" fill="none" stroke-width="5"/>
-      <circle cx="172" cy="238" r="82" fill="#ffe3cc"/>
-      <path d="M90 246c-8-66 34-102 84-102 48 0 86 32 80 98-14-20-30-34-46-40-30 18-76 26-118 44z" fill="#2a2522"/>
-      <ellipse cx="144" cy="252" rx="6" ry="8" fill="#3d302a" stroke="none"/>
-      <ellipse cx="202" cy="252" rx="6" ry="8" fill="#3d302a" stroke="none"/>
-      <ellipse cx="126" cy="276" rx="13" ry="8" fill="#ffb1b1" stroke="none"/>
-      <ellipse cx="220" cy="276" rx="13" ry="8" fill="#ffb1b1" stroke="none"/>
-      <path d="M162 280q11 10 22 0" fill="none" stroke-width="6"/>
-    </g>
+  <!-- 举起的手臂（西装袖子）+ 手 -->
+  <path d="M262 420L340 250L382 268L320 448z" fill="#363a48"/>
+  <!-- 内定 通知 -->
+  <g transform="rotate(8 400 170)">
+    <rect x="334" y="70" width="132" height="182" rx="6" fill="#ffffff" stroke="#9a9a9a" stroke-width="7"/>
+    <text x="400" y="150" font-family="Hiragino Sans, Hiragino Kaku Gothic ProN, sans-serif" font-size="62" font-weight="800" fill="#2a2522" text-anchor="middle">内</text>
+    <text x="400" y="222" font-family="Hiragino Sans, Hiragino Kaku Gothic ProN, sans-serif" font-size="62" font-weight="800" fill="#2a2522" text-anchor="middle">定</text>
   </g>
+  <ellipse cx="364" cy="254" rx="24" ry="28" fill="#fcd4b4" transform="rotate(20 364 254)"/>
+
+  <!-- 身体（西装）+ 白衬衫 -->
+  <path d="M40 512C40 440 80 392 150 388H246C300 392 330 430 334 512z" fill="#363a48"/>
+  <path d="M168 390L198 452L228 390z" fill="#ffffff"/>
+  <path d="M164 390L190 460M232 390L206 460" stroke="#262935" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <!-- 握拳 -->
+  <circle cx="150" cy="462" r="30" fill="#fcd4b4"/>
+  <path d="M136 452h22M136 464h22" stroke="#e8b08c" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- 头发后面（马尾） -->
+  <ellipse cx="88" cy="336" rx="34" ry="56" fill="#3b2a24"/>
+  <!-- 脸 -->
+  <circle cx="196" cy="290" r="108" fill="#fcd4b4"/>
+  <!-- 头发前面 -->
+  <path d="M88 300C78 210 130 172 196 172S316 214 304 296C292 262 270 238 248 228C236 254 214 266 196 262C176 266 158 248 152 226C124 236 100 262 88 300z" fill="#3b2a24"/>
+  <!-- 耳朵 -->
+  <ellipse cx="90" cy="306" rx="16" ry="22" fill="#fcd4b4"/>
+  <!-- 眉毛 -->
+  <path d="M146 262q16-8 30 -2M220 260q16-6 30 2" stroke="#b07a52" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <!-- 笑眯眯的眼睛 -->
+  <path d="M146 296q14-12 28 0M222 296q14-12 28 0" stroke="#2a2522" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <!-- 脸蛋 -->
+  <ellipse cx="136" cy="330" rx="22" ry="14" fill="#f6a3a0" opacity="0.7"/>
+  <ellipse cx="262" cy="330" rx="22" ry="14" fill="#f6a3a0" opacity="0.7"/>
+  <!-- 张嘴笑 -->
+  <path d="M172 330H232A30 30 0 0 1 172 330z" fill="#c8374a"/>
 </svg>
