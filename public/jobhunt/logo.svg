@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 就活 logo：深色底上一张米色日历，里面一个勾（待办 + 日历），右上角一个蓝点（已预约 / 提醒） -->
+  <rect width="512" height="512" fill="#1d1b19"/>
+  <g transform="translate(256 262) scale(1.12) translate(-256 -255)">
+  <rect x="116" y="150" width="280" height="248" rx="44" fill="#faf8f5"/>
+  <path d="M116 194a44 44 0 0 1 44-44h192a44 44 0 0 1 44 44v24H116z" fill="#e6ddd1"/>
+  <rect x="178" y="112" width="30" height="72" rx="15" fill="#faf8f5" stroke="#1d1b19" stroke-width="12"/>
+  <rect x="304" y="112" width="30" height="72" rx="15" fill="#faf8f5" stroke="#1d1b19" stroke-width="12"/>
+  <path d="M190 306l46 44 88-96" fill="none" stroke="#1d1b19" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="392" cy="154" r="40" fill="#3b78e7" stroke="#1d1b19" stroke-width="16"/>
+  </g>
+</svg>
