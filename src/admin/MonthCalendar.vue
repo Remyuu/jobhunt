@@ -291,7 +291,8 @@ const legend = [
   height: 28px;
   border-radius: 50%;
   font-size: 13px;
-  font-variant-numeric: tabular-nums;
+  /* 不用等宽数字：等宽时「1」两边空出一大块，「18」「10」看起来偏右 */
+  font-variant-numeric: proportional-nums;
 }
 
 /* 数字按「字高」居中：去掉字体上下自带的留白，圆圈里的数字才真正在正中间
