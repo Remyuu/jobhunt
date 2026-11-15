@@ -1,15 +1,31 @@
 <script setup>
 // 点环节格子弹出的面板：一下改状态、日期 + 写两句记录；形式、地点、准备这些去「更多」里写
+// 最上面是「参加信息」：参加链接（Zoom / Teams / Meet…）一键打开，邮件里的要点、原邮件链接；时间过了就收起来
 import { computed, ref, watch } from 'vue'
 import EditDialog from './EditDialog.vue'
 import MemoField from './MemoField.vue'
 import { dateMeaning, hasResult } from './config'
-import { commit, findSelection, setStatus, state } from './store'
+import { markdown } from './markdown'
+import { commit, findSelection, setStatus, state, today } from './store'
 
 const props = defineProps({ selId: { type: String, default: '' }, stageId: { type: String, default: '' } })
 const emit = defineEmits(['close', 'more'])
 
 const stage = computed(() => findSelection(props.selId)?.stages.find((s) => s.id === props.stageId))
+
+// 参加信息：地点是网址就做成按钮，按网址认出是哪种会议
+const link = computed(() => (/^https?:\/\//.test(stage.value?.place ?? '') ? stage.value.place.trim() : ''))
+const linkLabel = computed(() => {
+  const u = link.value
+  if (/zoom\.us/.test(u)) return '进 Zoom'
+  if (/teams\.microsoft|teams\.live/.test(u)) return '进 Teams'
+  if (/meet\.google/.test(u)) return '进 Google Meet'
+  if (/webex/.test(u)) return '进 Webex'
+  return '打开链接'
+})
+const hasInfo = computed(() => !!(stage.value?.place?.trim() || stage.value?.prep?.trim()))
+// 日子过了：参加信息默认收起（还能点开看）
+const past = computed(() => !!stage.value?.date && stage.value.date < today())
 
 // 「完成」拆成「等结果」「通过」两个（有合否的环节才拆），对应 status=done + passed
 const options = computed(() => [
@@ -104,6 +120,16 @@ const more = () => {
 <template>
   <EditDialog :open="!!stage" :title="stage?.name ?? ''" can-delete :busy="state.busy" @close="close" @save="save" @delete="remove">
     <template v-if="stage">
+      <details v-if="hasInfo" class="info" :open="!past">
+        <summary class="info__head">
+          参加信息<span v-if="stage.format" class="tag">{{ stage.format }}</span><span v-if="past" class="info__past">已过</span>
+        </summary>
+        <a v-if="link" :href="link" target="_blank" rel="noopener noreferrer" class="info__go" :class="{ 'info__go--past': past }">
+          {{ linkLabel }} ↗
+        </a>
+        <p v-else-if="stage.place?.trim()" class="info__place">📍 {{ stage.place }}</p>
+        <div v-if="stage.prep?.trim()" class="md info__prep" v-html="markdown(stage.prep)" />
+      </details>
       <!-- 已预约的一定要写参加的日期和时间 -->
       <div class="field-row">
         <label class="field">
@@ -178,5 +204,76 @@ const more = () => {
 
 .more {
   justify-self: start;
+}
+
+/* 参加信息：链接按钮 + 邮件要点 */
+.info {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--c-blue-bg);
+}
+
+.info__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-blue);
+  list-style: none;
+  cursor: pointer;
+}
+
+.info__head::-webkit-details-marker {
+  display: none;
+}
+
+.info__head::after {
+  content: '›';
+  margin-left: auto;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1;
+  transition: transform 0.15s;
+}
+
+.info[open] > .info__head::after {
+  transform: rotate(90deg);
+}
+
+.info__past {
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+.info__go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 10px;
+  padding: 11px;
+  border-radius: 12px;
+  background: var(--c-blue);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  color: #fff;
+}
+
+.info__go--past {
+  background: var(--c-white);
+  color: var(--c-blue);
+}
+
+.info__place {
+  margin-top: 8px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.info__prep {
+  margin-top: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 </style>
