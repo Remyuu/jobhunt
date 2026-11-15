@@ -1,11 +1,12 @@
 <script setup>
 // 点环节格子弹出的面板：一下改状态、日期 + 写两句记录；形式、地点、准备这些去「更多」里写
-// 最上面是「参加信息」：参加链接（Zoom / Teams / Meet…）一键打开，邮件里的要点、原邮件链接；时间过了就收起来
+// 最上面是「参加信息」：参加链接（Zoom / Teams / Meet…）一键打开；邮件要点按 类型 / 内容 / 服装 / 带的东西 / 链接 / 其他 分开放；时间过了就收起来
 import { computed, ref, watch } from 'vue'
 import EditDialog from './EditDialog.vue'
 import MemoField from './MemoField.vue'
 import { dateMeaning, hasResult } from './config'
 import { markdown } from './markdown'
+import { parsePrep } from './prep'
 import { commit, findSelection, setStatus, state, today } from './store'
 
 const props = defineProps({ selId: { type: String, default: '' }, stageId: { type: String, default: '' } })
@@ -21,9 +22,24 @@ const linkLabel = computed(() => {
   if (/teams\.microsoft|teams\.live/.test(u)) return '进 Teams'
   if (/meet\.google/.test(u)) return '进 Google Meet'
   if (/webex/.test(u)) return '进 Webex'
+  if (/mypage|axol\.jp|i-webs\.jp|e2r\.jp/i.test(u)) return '打开 MyPage'
   return '打开链接'
 })
-const hasInfo = computed(() => !!(stage.value?.place?.trim() || stage.value?.prep?.trim()))
+const info = computed(() => parsePrep(stage.value?.prep ?? '', { name: stage.value?.name, place: stage.value?.place ?? '' }))
+// 一块一块往下排：[图标, 标题, 条目]
+const rows = computed(() =>
+  [
+    ['💬', '内容', info.value.topic],
+    ['👔', '服装', info.value.dress],
+    ['🎒', '带的', info.value.bring],
+  ].filter(([, , list]) => list.length),
+)
+// 原邮件的链接前面放个信封
+const linkOf = (l) => {
+  const mail = /^原邮件[：:]?/.test(l.label) || /mail\.google\.com/.test(l.url)
+  return { icon: mail ? '✉' : '🔗', text: l.label.replace(/^原邮件[：:]\s*/, '') || '原邮件' }
+}
+const hasInfo = computed(() => !!(stage.value?.place?.trim() || stage.value?.prep?.trim() || info.value.types.length))
 // 日子过了：参加信息默认收起（还能点开看）
 const past = computed(() => !!stage.value?.date && stage.value.date < today())
 
@@ -122,13 +138,30 @@ const more = () => {
     <template v-if="stage">
       <details v-if="hasInfo" class="info" :open="!past">
         <summary class="info__head">
-          参加信息<span v-if="stage.format" class="tag">{{ stage.format }}</span><span v-if="past" class="info__past">已过</span>
+          参加信息<span v-for="t in info.types" :key="t" class="info__type">{{ t }}</span
+          ><span v-if="stage.format" class="tag">{{ stage.format }}</span><span v-if="past" class="info__past">已过</span>
         </summary>
         <a v-if="link" :href="link" target="_blank" rel="noopener noreferrer" class="info__go" :class="{ 'info__go--past': past }">
           {{ linkLabel }} ↗
         </a>
         <p v-else-if="stage.place?.trim()" class="info__place">📍 {{ stage.place }}</p>
-        <div v-if="stage.prep?.trim()" class="md info__prep" v-html="markdown(stage.prep)" />
+        <dl v-if="rows.length" class="info__rows">
+          <div v-for="[icon, title, list] in rows" :key="title" class="info__row">
+            <dt><span aria-hidden="true">{{ icon }}</span>{{ title }}</dt>
+            <dd>
+              <div v-for="(x, i) in list" :key="i" class="md" v-html="markdown(x)" />
+            </dd>
+          </div>
+        </dl>
+        <div v-if="info.links.length" class="info__links">
+          <a v-for="l in info.links" :key="l.url" :href="l.url" target="_blank" rel="noopener noreferrer" class="info__link">
+            <span aria-hidden="true">{{ linkOf(l).icon }}</span><span class="info__link-text">{{ linkOf(l).text }}</span><span aria-hidden="true">↗</span>
+          </a>
+        </div>
+        <template v-if="info.other">
+          <p class="info__sub">其他要点</p>
+          <div class="md info__prep" v-html="markdown(info.other)" />
+        </template>
       </details>
       <!-- 已预约的一定要写参加的日期和时间 -->
       <div class="field-row">
@@ -215,6 +248,7 @@ const more = () => {
 
 .info__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   font-size: 13px;
@@ -271,8 +305,82 @@ const more = () => {
   overflow-wrap: anywhere;
 }
 
-.info__prep {
+.info__type {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--c-blue);
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.info__rows {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--c-white);
+}
+
+.info__row {
+  display: grid;
+  grid-template-columns: 4.2em minmax(0, 1fr);
+  gap: 8px;
+  font-size: 14px;
+}
+
+.info__row dt {
+  display: flex;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--c-muted);
+}
+
+.info__row dd {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.info__links {
+  display: grid;
+  gap: 6px;
   margin-top: 10px;
+}
+
+.info__link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--c-white);
+  font-size: 14px;
+  text-decoration: none;
+  color: var(--c-blue);
+}
+
+.info__link-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.info__sub {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-muted);
+}
+
+.info__prep {
   font-size: 13px;
   overflow-wrap: anywhere;
 }

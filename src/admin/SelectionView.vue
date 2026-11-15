@@ -296,7 +296,11 @@ const saveStage = async () => {
         </label>
         <label class="field">
           <span>要准备的</span>
-          <textarea v-model="editing.prep" :rows="rows(editing.prep, 3)" />
+          <textarea
+            v-model="editing.prep"
+            :rows="rows(editing.prep, 3)"
+            placeholder="一行一条。这样开头会单独列出来：&#10;类型：GD&#10;内容：会社概要・逆質問&#10;服装：私服&#10;持ち物：筆記用具&#10;会社資料：https://…（末尾是网址的行会变成链接）"
+          />
         </label>
         <MemoField v-model="editing.memo" label="记录（面试被问了什么、感觉如何、结果通知…）" :rows="rows(editing.memo, 4)" />
         <div class="field">
