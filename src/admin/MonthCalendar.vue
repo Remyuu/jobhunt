@@ -107,7 +107,7 @@ const legend = [
         :aria-label="`${c.key}，${c.items.length} 件`"
         @click="pick(c)"
       >
-        <span class="cell__day">{{ c.day }}</span>
+        <span class="cell__day"><span class="cell__num">{{ c.day }}</span></span>
         <!-- 手机：圆点 -->
         <span v-if="c.items.length" class="cell__dots" aria-hidden="true">
           <span v-for="x in c.items.slice(0, 4)" :key="x.key" class="dot" :class="`tone--${x.tone}`" />
@@ -292,6 +292,13 @@ const legend = [
   border-radius: 50%;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+
+/* 数字按「字高」居中：去掉字体上下自带的留白，圆圈里的数字才真正在正中间
+   （text-box 只对块级元素生效，所以数字单独包一层） */
+.cell__num {
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
 }
 
 .cell.is-other {
