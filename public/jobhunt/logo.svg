@@ -1,52 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- 就活 logo：穿リクルートスーツ的学生，笑眯眯地举起「内定」通知，周围闪闪发光（可爱插画风，原创） -->
+  <!-- 就活 logo：米色日历 + 勾（待办・日历）；日历头是リクルートスーツ的藏青，右上角一朵桜，右下角盖一个「内定」印章 -->
   <defs>
-    <path id="spark" d="M0 -22Q4 -4 22 0Q4 4 0 22Q-4 4 -22 0Q-4 -4 0 -22z"/>
+    <path id="petal" d="M0 0C-20 -14 -24 -42 -10 -58L0 -50L10 -58C24 -42 20 -14 0 0z"/>
   </defs>
-  <rect width="512" height="512" fill="#fff8ec"/>
-
-  <!-- 闪光 -->
-  <g fill="#f5c22b">
-    <use href="#spark" transform="translate(300 92) scale(1.1)"/>
-    <use href="#spark" transform="translate(70 110) scale(0.9)"/>
-    <use href="#spark" transform="translate(190 80) scale(0.8)"/>
-    <use href="#spark" transform="translate(476 300) scale(1)"/>
-    <use href="#spark" transform="translate(418 40) scale(0.7)"/>
+  <rect width="512" height="512" fill="#1d1b19"/>
+  <g transform="translate(244 262) scale(1.1) translate(-256 -255)">
+    <rect x="116" y="150" width="280" height="248" rx="44" fill="#faf8f5"/>
+    <path d="M116 194a44 44 0 0 1 44-44h192a44 44 0 0 1 44 44v24H116z" fill="#2b3a55"/>
+    <rect x="178" y="112" width="30" height="72" rx="15" fill="#faf8f5" stroke="#1d1b19" stroke-width="12"/>
+    <rect x="304" y="112" width="30" height="72" rx="15" fill="#faf8f5" stroke="#1d1b19" stroke-width="12"/>
+    <path d="M172 290l42 40 80-88" fill="none" stroke="#1d1b19" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- 内定 印章 -->
+    <g transform="rotate(-12 352 352)">
+      <circle cx="352" cy="352" r="58" fill="#c8372d" stroke="#1d1b19" stroke-width="12"/>
+      <circle cx="352" cy="352" r="44" fill="none" stroke="#faf8f5" stroke-width="4"/>
+      <text x="352" y="350" font-family="Hiragino Mincho ProN, Yu Mincho, serif" font-size="34" font-weight="700" fill="#faf8f5" text-anchor="middle">内</text>
+      <text x="352" y="382" font-family="Hiragino Mincho ProN, Yu Mincho, serif" font-size="34" font-weight="700" fill="#faf8f5" text-anchor="middle">定</text>
+    </g>
+    <!-- 桜 -->
+    <g transform="translate(392 150)">
+      <circle r="52" fill="#1d1b19"/>
+      <g fill="#f6b6c8">
+        <use href="#petal"/>
+        <use href="#petal" transform="rotate(72)"/>
+        <use href="#petal" transform="rotate(144)"/>
+        <use href="#petal" transform="rotate(216)"/>
+        <use href="#petal" transform="rotate(288)"/>
+      </g>
+      <circle r="9" fill="#e0607e"/>
+    </g>
   </g>
-
-  <!-- 举起的手臂（西装袖子）+ 手 -->
-  <path d="M262 420L340 250L382 268L320 448z" fill="#363a48"/>
-  <!-- 内定 通知 -->
-  <g transform="rotate(8 400 170)">
-    <rect x="334" y="70" width="132" height="182" rx="6" fill="#ffffff" stroke="#9a9a9a" stroke-width="7"/>
-    <text x="400" y="150" font-family="Hiragino Sans, Hiragino Kaku Gothic ProN, sans-serif" font-size="62" font-weight="800" fill="#2a2522" text-anchor="middle">内</text>
-    <text x="400" y="222" font-family="Hiragino Sans, Hiragino Kaku Gothic ProN, sans-serif" font-size="62" font-weight="800" fill="#2a2522" text-anchor="middle">定</text>
-  </g>
-  <ellipse cx="364" cy="254" rx="24" ry="28" fill="#fcd4b4" transform="rotate(20 364 254)"/>
-
-  <!-- 身体（西装）+ 白衬衫 -->
-  <path d="M40 512C40 440 80 392 150 388H246C300 392 330 430 334 512z" fill="#363a48"/>
-  <path d="M168 390L198 452L228 390z" fill="#ffffff"/>
-  <path d="M164 390L190 460M232 390L206 460" stroke="#262935" stroke-width="5" fill="none" stroke-linecap="round"/>
-  <!-- 握拳 -->
-  <circle cx="150" cy="462" r="30" fill="#fcd4b4"/>
-  <path d="M136 452h22M136 464h22" stroke="#e8b08c" stroke-width="4" stroke-linecap="round"/>
-
-  <!-- 头发后面（马尾） -->
-  <ellipse cx="88" cy="336" rx="34" ry="56" fill="#3b2a24"/>
-  <!-- 脸 -->
-  <circle cx="196" cy="290" r="108" fill="#fcd4b4"/>
-  <!-- 头发前面 -->
-  <path d="M88 300C78 210 130 172 196 172S316 214 304 296C292 262 270 238 248 228C236 254 214 266 196 262C176 266 158 248 152 226C124 236 100 262 88 300z" fill="#3b2a24"/>
-  <!-- 耳朵 -->
-  <ellipse cx="90" cy="306" rx="16" ry="22" fill="#fcd4b4"/>
-  <!-- 眉毛 -->
-  <path d="M146 262q16-8 30 -2M220 260q16-6 30 2" stroke="#b07a52" stroke-width="6" fill="none" stroke-linecap="round"/>
-  <!-- 笑眯眯的眼睛 -->
-  <path d="M146 296q14-12 28 0M222 296q14-12 28 0" stroke="#2a2522" stroke-width="7" fill="none" stroke-linecap="round"/>
-  <!-- 脸蛋 -->
-  <ellipse cx="136" cy="330" rx="22" ry="14" fill="#f6a3a0" opacity="0.7"/>
-  <ellipse cx="262" cy="330" rx="22" ry="14" fill="#f6a3a0" opacity="0.7"/>
-  <!-- 张嘴笑 -->
-  <path d="M172 330H232A30 30 0 0 1 172 330z" fill="#c8374a"/>
 </svg>
