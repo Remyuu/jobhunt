@@ -11,6 +11,7 @@
 - **选考**：流程环节摆成格子，点格子改状态；环节里记时间、地点、准备、面后记录
 - **备忘**：ES 模板、常用回答等
 - **日历订阅**：待办页底部生成私密 .ics 链接（`/api/cal/<token>.ics`，不经过 Access），token 存在 KV 的 `calToken`
+- **让 Claude 录入**：日历页底部生成私密的 MCP 地址（`/api/cal/mcp/<token>`），在 claude.ai 里加成「自定义连接器」后，对话里贴邮件就能直接记进来（手机 App 也行）。只有查、加、改几个工具，没有删除；token 存在 KV 的 `mcpToken`，代码在 `worker/mcp.js`
 - **添加到主屏幕**：`public/jobhunt/` 里的 manifest 和图标
 - **导出 Excel**：随时下载 .xlsx 备份（不含图片）
 
@@ -26,6 +27,7 @@
 | `memos` | `{ version, memos }` |
 | `img:<id>` | 图片，一张一个键（上传前在浏览器里压缩） |
 | `calToken` | 日历订阅的 token |
+| `mcpToken` | AI 连接器（MCP）的 token |
 
 每次保存 version +1；提交时 version 和服务器上的不一致（别的设备改过）就返回 409 和最新数据。
 
@@ -43,7 +45,7 @@ npx wrangler kv key put jobhunt --path new.json --namespace-id d4ee7a4640ce4c3a9
 Access 的设置（Zero Trust → Access → Applications）：
 
 1. 一个应用保护整个 `job.kittywu.fyi`：Allow，Include → Emails → 只填自己的邮箱
-2. 一个应用给 `job.kittywu.fyi/api/cal/*`：Bypass → Everyone（日历 App 没法登录，靠 token 保护）
+2. 一个应用给 `job.kittywu.fyi/api/cal/*`：Bypass → Everyone（日历 App 和 Claude 的连接器没法登录，靠 token 保护；MCP 接口也放在这个路径下面）
 3. 第 1 个应用的 **Application Audience (AUD) Tag** 填进 `wrangler.jsonc` 的 `ACCESS_AUD`
 
 ## 本地开发

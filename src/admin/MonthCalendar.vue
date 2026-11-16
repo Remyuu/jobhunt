@@ -2,6 +2,7 @@
 // 「日历」标签页：一个月一页，截止和要去的都放在格子里；点某天，下面列出那天的事
 // 手机上格子太窄，只画小圆点；宽屏直接写「13:00 公司 环节」
 import { computed, nextTick, onUnmounted, ref, watchEffect } from 'vue'
+import AiConnect from './AiConnect.vue'
 import CalendarSubscribe from './CalendarSubscribe.vue'
 import StageSheet from './StageSheet.vue'
 import { go } from './router'
@@ -161,6 +162,7 @@ const legend = [
   <!-- 订阅到手机日历（截止和活动自动出现在手机日历里，到点提醒） -->
   <div class="sub">
     <CalendarSubscribe />
+    <AiConnect />
   </div>
 </template>
 

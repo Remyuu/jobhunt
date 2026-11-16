@@ -39,3 +39,6 @@ export const imageUrl = (id) => `/api/admin/images/${id}`
 
 // 日历订阅 token；rotate = 重新生成（旧链接失效）
 export const calToken = (rotate = false) => send('/api/admin/cal', rotate ? { method: 'POST' } : {})
+
+// AI 连接器（MCP）的 token；rotate = 重新生成（旧地址失效）
+export const mcpToken = (rotate = false) => send('/api/admin/mcp', rotate ? { method: 'POST' } : {})

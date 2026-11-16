@@ -4,10 +4,13 @@
 // - PUT  /api/admin/memos ← { version, memos }
 // - GET  /api/admin/cal   → { token }（日历订阅用）；POST /api/admin/cal 重新生成
 // - GET  /api/cal/<token>.ics → 日历订阅（不经过 Access，靠 token）
+// - GET  /api/admin/mcp   → { token }（AI 连接器用）；POST /api/admin/mcp 重新生成
+// - POST /api/cal/mcp/<token> → AI 录入用的 MCP 接口（不经过 Access，靠 token；见 worker/mcp.js）
 // - POST /api/admin/images ← 图片本体（前端已压缩）→ { id }；GET /api/admin/images/<id> 取图
 // 保存时 version 不一致（别的设备改过）就返回 409 和最新数据
 import { checkAccess } from './access.js'
 import { calendar, getToken } from './calendar.js'
+import { getMcpToken, mcp } from './mcp.js'
 import { json, readImage, readJobs, readMemos, snapshot, writeImage, writeJobs, writeMemos } from './adminData.js'
 
 async function putData(request, env) {
@@ -62,6 +65,8 @@ async function admin(request, env, path) {
   if (route === 'POST /api/admin/images') return postImage(request, env)
   if (route === 'GET /api/admin/cal') return json({ token: await getToken(env) })
   if (route === 'POST /api/admin/cal') return json({ token: await getToken(env, true) })
+  if (route === 'GET /api/admin/mcp') return json({ token: await getMcpToken(env) })
+  if (route === 'POST /api/admin/mcp') return json({ token: await getMcpToken(env, true) })
   const img = route.match(/^GET \/api\/admin\/images\/([\w-]+)$/)
   if (img) return getImage(env, img[1])
   return json({ error: 'not found' }, 404)
@@ -75,6 +80,11 @@ export default {
     if (cal && request.method === 'GET') {
       if (cal[1] !== (await env.ADMIN_KV.get('calToken'))) return new Response('not found', { status: 404 })
       return calendar(env, new URL(request.url).origin)
+    }
+    const ai = pathname.match(/^\/api\/cal\/mcp\/([0-9a-f]{40})$/)
+    if (ai) {
+      if (ai[1] !== (await env.ADMIN_KV.get('mcpToken'))) return new Response('not found', { status: 404 })
+      return mcp(request, env)
     }
     if (pathname.startsWith('/api/')) return json({ error: 'not found' }, 404)
     return env.ASSETS.fetch(request)
