@@ -3,6 +3,7 @@ import { computed, nextTick, onUnmounted, reactive, ref } from 'vue'
 import EditDialog from './EditDialog.vue'
 import PassDialog from './PassDialog.vue'
 import StageSheet from './StageSheet.vue'
+import TodayCard from './TodayCard.vue'
 import { changes, markAllSeen } from './changes'
 import { dateMeaning, isEventLike } from './config'
 import { go } from './router'
@@ -181,6 +182,8 @@ const markAllMissed = (list) => {
     <template v-else>3 天内没有要赶的事 🎉</template>
     <button v-if="pastCount" type="button" class="a-link summary__past" @click="jumpToPast">另有 {{ pastCount }} 件已过时间还没处理 ↓</button>
   </p>
+
+  <TodayCard />
 
   <section v-if="changes.length" class="changes">
     <div class="changes__head">

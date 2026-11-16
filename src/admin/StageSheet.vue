@@ -40,8 +40,8 @@ const linkOf = (l) => {
   return { icon: mail ? '✉' : '🔗', text: l.label.replace(/^原邮件[：:]\s*/, '') || '原邮件' }
 }
 const hasInfo = computed(() => !!(stage.value?.place?.trim() || stage.value?.prep?.trim() || info.value.types.length))
-// 日子过了：参加信息默认收起（还能点开看）
-const past = computed(() => !!stage.value?.date && stage.value.date < today())
+// 日子过了、或者已经参加完：参加信息默认收起（还能点开看），直接看到下面的记录
+const past = computed(() => (!!stage.value?.date && stage.value.date < today()) || stage.value?.status === 'done')
 
 // 「完成」拆成「等结果」「通过」两个（有合否的环节才拆），对应 status=done + passed
 const options = computed(() => [

@@ -10,6 +10,7 @@ import CompanyView from './CompanyView.vue'
 import Experience from './Experience.vue'
 import MemoEdit from './MemoEdit.vue'
 import MonthCalendar from './MonthCalendar.vue'
+import Reminder from './Reminder.vue'
 import MemoList from './MemoList.vue'
 import MemoView from './MemoView.vue'
 import SelectionEdit from './SelectionEdit.vue'
@@ -120,5 +121,6 @@ const page = computed(() => {
       <component :is="page.is" v-else v-bind="page.props" :key="route.parts.join('/')" />
     </main>
     <AddFab v-if="showFab && state.snap" />
+    <Reminder v-if="state.snap" />
   </div>
 </template>

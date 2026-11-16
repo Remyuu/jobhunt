@@ -58,11 +58,15 @@ function event(sel, st, company, origin) {
   }
   const desc = [`${sel.kind}${sel.course ? ` · ${sel.course}` : ''}`, st.prep && `准备：\n${st.prep}`, st.memo, `${origin}/admin#/s/${sel.id}`]
   lines.push(`DESCRIPTION:${esc(desc.filter(Boolean).join('\n\n'))}`)
-  if (/^https?:\/\//.test(st.place || '')) lines.push(`URL:${st.place}`)
+  const meet = `${st.place || ''}\n${st.prep || ''}`.match(/https?:\/\/[^\s<>)）]*(zoom\.us|teams\.(microsoft|live)\.com|meet\.google\.com|webex\.com)\/[^\s<>)）]*/)?.[0]
+  if (meet) lines.push(`URL:${meet}`)
+  else if (/^https?:\/\//.test(st.place || '')) lines.push(`URL:${st.place}`)
   else if (st.place) lines.push(`LOCATION:${esc(st.place)}`)
-  // 截止：前一天 + 当天提前 3 小时；活动：前一天 + 提前 1 小时（全天的就当天早上 9 点）
+  // 截止：前一天 + 当天提前 3 小时；活动：前一天 + 提前 1 小时 + 15 分钟 + 5 分钟（全天的就当天早上 9 点）
   if (st.time) {
     lines.push(...alarm('-P1D', title), ...alarm(booked ? '-PT1H' : '-PT3H', title))
+    // 约好要去的：开始前 15 分钟、5 分钟再各提醒一次
+    if (booked) lines.push(...alarm('-PT15M', title), ...alarm('-PT5M', title))
   } else {
     lines.push(...alarm('-PT15H', title), ...alarm('PT9H', title))
   }
