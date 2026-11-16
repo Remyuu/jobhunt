@@ -7,6 +7,8 @@ const token = ref('')
 const error = ref('')
 const copied = ref(false)
 const open = ref(false)
+const field = ref(null)
+const manual = ref(false) // 浏览器不让自动复制（例如嵌在别的 App 里的浏览器）：改成提示手动复制
 
 const url = computed(() => token.value && `${location.origin}/api/cal/mcp/${token.value}`)
 
@@ -24,7 +26,13 @@ const toggle = () => {
 }
 const rotate = () => confirm('重新生成后，旧的地址会失效，需要在 Claude 里删掉连接器再加一次。继续？') && load(true)
 const copy = async () => {
-  await navigator.clipboard.writeText(url.value)
+  field.value?.select()
+  try {
+    await navigator.clipboard.writeText(url.value)
+  } catch {
+    if (!document.execCommand('copy')) return (manual.value = true)
+  }
+  manual.value = false
   copied.value = true
   setTimeout(() => (copied.value = false), 1500)
 }
@@ -49,8 +57,10 @@ const copy = async () => {
           <li>名字随便写（例：就活），URL 贴上地址，保存</li>
         </ol>
         <div class="ai__btns">
+          <input ref="field" class="ai__url" readonly :value="url" aria-label="连接器地址" @focus="$event.target.select()" />
           <button type="button" class="a-btn a-btn--solid" @click="copy">{{ copied ? '已复制' : '复制地址' }}</button>
         </div>
+        <p v-if="manual" class="hint" style="color: var(--c-red)">这个浏览器不让自动复制。地址已经选中了，请按 ⌘C / Ctrl+C（手机上长按 → 拷贝）。</p>
         <p class="hint">
           拿到这个地址的人就能改这里的数据，不要发给别人。万一泄露了：<button type="button" class="a-link" @click="rotate">重新生成地址</button>
         </p>
@@ -102,7 +112,18 @@ const copy = async () => {
 
 .ai__btns {
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
+}
+
+.ai__url {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-muted);
 }
 </style>
