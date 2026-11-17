@@ -191,7 +191,7 @@ const tools = [
         company: { type: 'string', description: '公司的 id 或名字' },
         priority: { type: 'string', enum: [...priorities, ''], description: '志望度' },
         fields: { type: 'object', description: `企業分析里要改的项目：${FIELD_KEYS.join(', ')}`, additionalProperties: { type: 'string' } },
-        note: { type: 'string', description: '公司的备注（会整段替换原来的）' },
+        note: { type: 'string', description: '公司的备注。会整段替换原来的：先用 get_company 读出现有备注，把新内容合并进去，再传合并后的全文；原有内容不要删' },
       },
     },
     async run({ company, priority, fields, note }, { env }) {
@@ -291,6 +291,14 @@ const RULES = `用户会贴邮件、募集要項、截图，或者随口说一�
 - 通过的通知：把通过的环节记成 status=done、passed=true；原文里有下一步的日期就一起记上。
 - 不合格（お祈り）：把那个环节记成 status=fail。
 - 用户说做完了、交了：把那个环节记成 status=done。
+- 说明会内容、企業研究等公司信息：update_company（见下面「更新已有公司」）。
+更新已有公司：
+- 先调用 get_company 读出现有的 fields 和 note，原有内容一条都不要删。
+- fields：只填空着的项目；已有的项目只有拿到更准确的数字才改，并在括号里注明来源，例：「0〜2（説明会）」。
+- note 会整段替换：以现有 note 为底，把新信息合并进对应的段落，再传合并后的全文。和原内容矛盾的地方两种说法都留着，写进「要確認」。
+- note 要短：分几段（例：概要／職種／要確認），一行一条。不要转录 slide 或募集要項，不要贴出处链接。
+- 页面上别处已经有的不要在 note 里重复：选考流程记在选考的环节里；初任給、賞与、残業、休日等写进 fields。初任給含固定残業时，把明细写在字段里，例：「26.5（基本 22.0＋固定残業 26h 分 4.5）」。
+- 知道设立年份就填 founded（只写年份，例：1994）。
 规则：
 - 写入之前先调用 overview，确认公司和选考是不是已经有了，不要记重复。
 - 日期、时间按日本时间、24 小时制；原文没写年份时，按离今天最近的将来算（overview 会返回今天的日期）。
