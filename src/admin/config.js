@@ -86,6 +86,7 @@ export const companySections = [
       { key: 'industry', label: '行业', options: ['メーカー', 'IT・SIer', 'IT・自社サービス', 'ユーザー系IT', 'コンサル', '金融', '商社', 'インフラ', '物流', '人材', 'その他'] },
       { key: 'location', label: '勤務地' },
       { key: 'employees', label: '员工数' },
+      { key: 'founded', label: '设立', unit: '年', example: '1994' },
       { key: 'url', label: '公司 HP', url: true },
       { key: 'recruitUrl', label: '採用 HP', url: true },
       // 写 ES 时记下来的「我看中这家的点」：公司页上有单独的小卡片，可以直接改
