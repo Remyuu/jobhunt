@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import EyeIcon from './EyeIcon.vue'
 import ImageList from './ImageList.vue'
 import More from './More.vue'
-import { companyFields, companySections, eventTypes, legacyLabels, priorities, templates } from './config'
+import { companyFields, companySections, eventTypes, legacyLabels, priorities, templates, hiddenLegacy } from './config'
 import { back, go, useLeaveGuard } from './router'
 import { blankCompany, commit, companies, findCompany, selectionsOf, state, today, uid } from './store'
 
@@ -48,7 +48,7 @@ const writeOption = (f) => {
 const rows = (text) => Math.min(Math.max(2, (text ?? '').split('\n').length), 8)
 
 // 以前项目里填过的内容
-const legacy = computed(() => Object.keys(form.value.fields).filter((k) => !companyFields.some((f) => f.key === k) && form.value.fields[k]?.trim()))
+const legacy = computed(() => Object.keys(form.value.fields).filter((k) => !companyFields.some((f) => f.key === k) && !hiddenLegacy.includes(k) && form.value.fields[k]?.trim()))
 
 const addEvent = () => form.value.events.push({ id: uid(), date: today(), type: eventTypes[0], notes: '' })
 const removeEvent = (i) => form.value.events.splice(i, 1)

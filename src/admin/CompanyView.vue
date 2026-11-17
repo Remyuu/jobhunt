@@ -5,7 +5,7 @@ import Fold from './Fold.vue'
 import ImageList from './ImageList.vue'
 import StageGrid from './StageGrid.vue'
 import StageSheet from './StageSheet.vue'
-import { companyFields, companySections, fieldText, legacyLabels } from './config'
+import { companyFields, companySections, fieldText, hiddenLegacy, legacyLabels } from './config'
 import { markdown } from './markdown'
 import { go } from './router'
 import { findCompany, nextEvent, progressLabel, selectionsOf, shortDate } from './store'
@@ -40,7 +40,7 @@ const events = computed(() => [...(company.value.events ?? [])].sort((a, b) => (
 // 精简前的项目里填过的内容
 const legacy = computed(() =>
   Object.entries(company.value.fields ?? {})
-    .filter(([k, v]) => v?.trim() && !companyFields.some((f) => f.key === k))
+    .filter(([k, v]) => v?.trim() && !companyFields.some((f) => f.key === k) && !hiddenLegacy.includes(k))
     .map(([k, v]) => ({ key: k, label: legacyLabels[k] ?? k, value: v.trim() })),
 )
 const link = (key) => company.value.fields?.[key]?.trim()

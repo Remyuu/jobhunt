@@ -99,7 +99,7 @@ export const companySections = [
     fields: [
       { key: 'course', label: '職種・コース' },
       { key: 'startingPay', label: '初任給（月）', unit: '万円', example: '25.8' },
-      { key: 'annualPay', label: '平均年収', unit: '万円', example: '600' },
+      { key: 'annualPay', label: '年収（新卒）', example: '1年目 450、2年目 520' },
       { key: 'bonus', label: '賞与' },
       { key: 'housing', label: '住宅手当' },
       { key: 'holidays', label: '年間休日', unit: '日', example: '125' },
@@ -112,9 +112,9 @@ export const companySections = [
     key: 'intl',
     title: '留学生·技术',
     fields: [
-      { key: 'foreignNewGrad', label: '留学生新卒採用', options: ['実績あり', '少ない', 'なし'] },
-      { key: 'foreign', label: '外国籍社員', options: ['在籍あり', '少ない', 'なし'] },
-      { key: 'japanese', label: '日本語', options: ['N1', 'N2', 'ビジネス', '不問'] },
+      { key: 'foreignNewGrad', label: '留学生新卒採用', options: ['あり', 'なし'] },
+      { key: 'foreign', label: '外国籍社員', options: ['あり', 'なし'] },
+      { key: 'japanese', label: '日本語', options: ['不問', '日常会話', 'ビジネス', 'N2', 'N1'] },
       { key: 'devStyle', label: '开发体制', options: ['自社開発', '受託', 'SIer', '社内SE', 'SES'] },
       { key: 'techStack', label: '技术栈' },
     ],
@@ -133,12 +133,15 @@ export const companySections = [
 
 // 以前的项目名（现在去掉了）：只用来显示「以前填的」内容
 export const legacyLabels = {
-  business: '事业内容', revenue: '业绩', competitors: '竞争对手', basePay: '基本給', tenure: '平均勤続年数/离职率',
+  business: '事业内容', revenue: '业绩', competitors: '竞争对手', basePay: '基本給', avgAnnualPay: '平均年収（会社全体）', tenure: '平均勤続年数/离职率',
   benefits: '福利厚生', visa: '就労ビザ支援', english: '英語・母語を使う機会', homeLeave: '一時帰国・長期休暇',
   intlNotes: '其他（留学生）', products: '主力产品/服务', strengths: '强项', future: '今后方向', news: '最近新闻',
   philosophy: '理念/愿景', culture: '社风', persona: '求める人物像', training: '研修·成长制度',
   whyIndustry: '为什么是这个业界', connection: '和自己经历的接点', wantToDo: '入社后想做的事', notes: '备注',
 }
+
+// 以前记过、现在不想看到的项目：数据留着，页面上不显示（平均年収会骗人，只看新卒的年収）
+export const hiddenLegacy = ['avgAnnualPay']
 
 export const companyFields = companySections.flatMap((s) => s.fields)
 
