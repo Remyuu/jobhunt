@@ -73,6 +73,8 @@ const onClick = (e) => {
 
 .sheet__card {
   display: flex;
+  min-width: 0;
+  overflow: hidden;
   flex-direction: column;
   max-height: calc(100dvh - 48px);
   background: var(--c-white);
@@ -110,7 +112,10 @@ const onClick = (e) => {
 
 .sheet__body {
   display: grid;
+  /* 一列，宽度不跟着里面最宽的东西撑大（iPhone 上日期框、长链接会把整个弹窗撑出屏幕） */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
+  overflow-x: hidden;
   padding: 8px 24px 16px;
   overflow-y: auto;
   overscroll-behavior: contain;

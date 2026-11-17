@@ -652,6 +652,7 @@
 .field-row {
   display: flex;
   gap: 10px;
+  min-width: 0;
 }
 
 .field input,
@@ -674,6 +675,9 @@
 .field input[type='time'] {
   -webkit-appearance: none;
   appearance: none;
+  display: block;
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
   min-height: 44px;
   text-align: left;
