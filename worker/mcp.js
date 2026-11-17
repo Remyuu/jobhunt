@@ -24,7 +24,9 @@ const shortName = (name) => name.replace(/株式会社|（株）|\(株\)/g, '').
 const isEnded = (status) => stageStatuses.find((s) => s.key === status)?.ended
 
 const STAGE_TEXT = ['format', 'place', 'prep', 'memo']
-const FIELD_KEYS = companyFields.map((f) => f.key)
+// 「我的看法」和「我看中的点」只能用户自己写，连接器拒绝写入
+const USER_ONLY = ['whyCompany', 'likes', 'concerns', 'questions', 'appeal']
+const FIELD_KEYS = companyFields.map((f) => f.key).filter((k) => !USER_ONLY.includes(k))
 const STATUS_KEYS = stageStatuses.map((s) => s.key)
 
 // 出错时直接把原因告诉 AI，让它改了再试
@@ -92,6 +94,7 @@ function patchCompany(c, { priority, fields, note }) {
   }
   if (note != null) c.note = String(note)
   for (const [k, v] of Object.entries(fields ?? {})) {
+    if (USER_ONLY.includes(k)) fail(`「${k}」是用户自己写的看法，AI 不能写。这一项不要传，其余的照常写。`)
     if (!FIELD_KEYS.includes(k)) fail(`fields 里没有「${k}」这一项。能用的：${FIELD_KEYS.join(', ')}`)
     c.fields = { ...c.fields, [k]: String(v) }
   }
@@ -159,7 +162,7 @@ const tools = [
       properties: {
         name: { type: 'string', description: '公司的正式名字，例：株式会社〇〇' },
         priority: { type: 'string', enum: priorities, description: '志望度（可选）' },
-        fields: { type: 'object', description: `企業分析（可选），只填确实知道的。能用的项目：${companyFields.map((f) => `${f.key}=${f.label}${f.unit ? `（${f.unit}，只写数字）` : ''}`).join('、')}。初任給请记修士的金额。`, additionalProperties: { type: 'string' } },
+        fields: { type: 'object', description: `企業分析（可选），只填确实知道的。能用的项目：${companyFields.filter((f) => FIELD_KEYS.includes(f.key)).map((f) => `${f.key}=${f.label}${f.unit ? `（${f.unit}，只写数字）` : ''}`).join('、')}。初任給请记修士的金额。`, additionalProperties: { type: 'string' } },
         course: { type: 'string', description: '应聘的職種・コース（可选）' },
         stages: { type: 'array', description: '本選考的流程，按顺序。只知道名字就写名字，知道日期等就写对象', items: { anyOf: [{ type: 'string' }, { type: 'object', properties: stageProps, required: ['name'] }] } },
       },
@@ -299,6 +302,9 @@ const RULES = `用户会贴邮件、募集要項、截图，或者随口说一�
 - note 要短：分几段（例：概要／職種／要確認），一行一条。不要转录 slide 或募集要項，不要贴出处链接。
 - 页面上别处已经有的不要在 note 里重复：选考流程记在选考的环节里；初任給、賞与、残業、休日等写进 fields。初任給含固定残業时，把明细写在字段里，例：「26.5（基本 22.0＋固定残業 26h 分 4.5）」。
 - 知道设立年份就填 founded（只写年份，例：1994）。
+- 外国籍分两项：foreignNewGrad＝留学生（外国籍）新卒的採用実績，foreign＝现在有没有外国籍社员（中途也算）。只有中途在籍、新卒还没有时，foreignNewGrad 写「なし」。
+- 「我的看法」（whyCompany 志望动机、likes 喜欢的点、concerns 在意的点、questions 逆質問）和 appeal（我看中的点）是用户自己写的，**绝对不要写入或修改**。
+- 不知道的项目留空，不要写「不明」「不详」：页面会把空项显示成「待确认」，用户靠它知道还要问什么。
 规则：
 - 写入之前先调用 overview，确认公司和选考是不是已经有了，不要记重复。
 - 日期、时间按日本时间、24 小时制；原文没写年份时，按离今天最近的将来算（overview 会返回今天的日期）。

@@ -17,18 +17,24 @@ const sels = computed(() => selectionsOf(props.id))
 // 点了哪条选考的哪个环节（弹出改状态的面板）
 const picked = ref(null)
 
-// 只显示填了、而且没有被「小眼睛」隐藏的项目；整块都空就不显示
+// 公司信息的几块（基本信息、待遇、留学生·技术）：没填的也列出来，显示「待确认」，
+// 说明会、面试时看着空的地方去问，不会以为信息已经齐了。
+// 「我的看法」是自己写的，只显示填了的。被「小眼睛」隐藏的项目都不显示。
 const sections = computed(() => {
   const c = company.value
   const hidden = new Set(c.hidden ?? [])
   return companySections
-    .map((s) => ({
-      ...s,
-      items: s.fields
-        .filter((f) => !hidden.has(f.key) && c.fields?.[f.key]?.trim() && !['url', 'recruitUrl', 'appeal'].includes(f.key))
-        .map((f) => ({ ...f, value: fieldText(f, c.fields[f.key].trim()) })),
-    }))
-    .filter((s) => s.items.length)
+    .map((s) => {
+      const items = s.fields
+        .filter((f) => !hidden.has(f.key) && !['url', 'recruitUrl', 'appeal'].includes(f.key))
+        .map((f) => {
+          const v = c.fields?.[f.key]?.trim()
+          return { ...f, value: v ? fieldText(f, v) : '', missing: !v }
+        })
+        .filter((f) => s.key !== 'me' || !f.missing)
+      return { ...s, items, filled: items.filter((f) => !f.missing).length }
+    })
+    .filter((s) => s.filled || s.key !== 'me')
 })
 const events = computed(() => [...(company.value.events ?? [])].sort((a, b) => (b.date || '').localeCompare(a.date || '')))
 // 精简前的项目里填过的内容
@@ -87,11 +93,15 @@ const link = (key) => company.value.fields?.[key]?.trim()
     <!-- 分块默认收起，标题后面写着有几项，想看哪块点开哪块 -->
     <div v-if="sections.length || events.length || legacy.length || company.images?.length" class="secs">
       <details v-for="s in sections" :key="s.key" class="sec">
-        <summary>{{ s.title }}<span class="sec__meta">{{ s.items.length }} 项</span></summary>
+        <summary>
+          {{ s.title }}
+          <span class="sec__meta">{{ s.filled < s.items.length ? `${s.filled}/${s.items.length} 项 · ${s.items.length - s.filled} 项待确认` : `${s.items.length} 项` }}</span>
+        </summary>
         <dl class="kv sec__body">
           <template v-for="f in s.items" :key="f.key">
             <dt>{{ f.label }}</dt>
-            <dd v-if="f.long" class="md" v-html="markdown(f.value)" />
+            <dd v-if="f.missing" class="missing">待确认</dd>
+            <dd v-else-if="f.long" class="md" v-html="markdown(f.value)" />
             <dd v-else>{{ f.value }}</dd>
           </template>
         </dl>
@@ -127,6 +137,10 @@ const link = (key) => company.value.fields?.[key]?.trim()
 </template>
 
 <style scoped>
+.missing {
+  color: var(--c-muted);
+}
+
 .empty {
   margin-top: 20px;
   font-size: 14px;

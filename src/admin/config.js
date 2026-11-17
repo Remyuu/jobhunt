@@ -112,7 +112,8 @@ export const companySections = [
     key: 'intl',
     title: '留学生·技术',
     fields: [
-      { key: 'foreign', label: '外国籍採用', options: ['実績あり', '少ない', 'なし', '不明'] },
+      { key: 'foreignNewGrad', label: '留学生新卒採用', options: ['実績あり', '少ない', 'なし'] },
+      { key: 'foreign', label: '外国籍社員', options: ['在籍あり', '少ない', 'なし'] },
       { key: 'japanese', label: '日本語', options: ['N1', 'N2', 'ビジネス', '不問'] },
       { key: 'devStyle', label: '开发体制', options: ['自社開発', '受託', 'SIer', '社内SE', 'SES'] },
       { key: 'techStack', label: '技术栈' },
