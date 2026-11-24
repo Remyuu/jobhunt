@@ -1,5 +1,5 @@
 // AI 录入用的 MCP 接口：在 Claude（网页 / 手机 App）里加成「自定义连接器」，就能让它直接往这里记东西
-// 地址 /api/cal/mcp/<token>：放在 /api/cal/ 下面是因为这一段已经设了不经过 Access（AI 没法过邮箱验证码），靠随机 token 保护
+// 地址 /api/cal/mcp/<token>：不用登录（AI 没法输密码），靠随机 token 保护；放在 /api/cal/ 下面是以前 Access 的 Bypass 规则留下的
 // token 存在 KV 的 mcpToken 里，和日历订阅的 token 分开（这个能写数据）；后台可以重新生成，旧地址立即失效
 // 只给几个小工具（查、加、改），没有删除，也不让 AI 整份覆盖数据；KV 格式和网页保存的一样
 import { companyFields, defaultFlow, kinds, priorities, stageStatuses } from '../src/admin/config.js'

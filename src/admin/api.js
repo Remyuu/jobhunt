@@ -1,3 +1,5 @@
+import { reactive } from 'vue'
+
 // 与 worker/index.js 的 /api/admin/* 通信；返回的都是完整快照 { version, selections, companies, memoVersion, memos }
 // 版本号不一致（别的设备上改过）时服务器返回 409 和最新快照
 export class ConflictError extends Error {
@@ -7,13 +9,17 @@ export class ConflictError extends Error {
   }
 }
 
-// Access 登录过期时请求会被重定向到登录页（跨域，fetch 直接失败）或返回 401
+// 登录状态：没登录 / 会话过期时接口返回 401，needLogin 变成 true，AdminApp 盖上登录页
+export const auth = reactive({ needLogin: false })
+
 const send = async (url, init) => {
-  // 登录过期时会被跳转到 Access 登录页（跨域），fetch 直接抛 TypeError
   const res = await fetch(url, { cache: 'no-store', ...init }).catch(() => {
-    throw new Error('unauthorized')
+    throw new Error('网络连不上')
   })
-  if (res.status === 401 || res.redirected) throw new Error('unauthorized')
+  if (res.status === 401) {
+    auth.needLogin = true
+    throw new Error('unauthorized')
+  }
   const body = await res.json().catch(() => ({}))
   if (res.status === 409) throw new ConflictError(body)
   if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`)
@@ -42,3 +48,16 @@ export const calToken = (rotate = false) => send('/api/admin/cal', rotate ? { me
 
 // AI 连接器（MCP）的 token；rotate = 重新生成（旧地址失效）
 export const mcpToken = (rotate = false) => send('/api/admin/mcp', rotate ? { method: 'POST' } : {})
+
+// 登录 / 退出（会话放在 HttpOnly cookie 里，前端碰不到）
+export async function login(user, password) {
+  const res = await fetch('/api/login', jsonInit('POST', { user, password })).catch(() => null)
+  if (!res) throw new Error('网络连不上，请稍后再试')
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(body.error || `登录失败（HTTP ${res.status}）`)
+}
+
+export async function logout() {
+  await fetch('/api/logout', { method: 'POST' }).catch(() => null)
+  auth.needLogin = true
+}

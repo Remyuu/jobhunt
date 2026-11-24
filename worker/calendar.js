@@ -1,5 +1,5 @@
 // 日历订阅：把进行中的选考里有日期的环节输出成 .ics，手机日历订阅后自动出现、自动提醒
-// 订阅地址 /api/cal/<token>.ics 不经过 Access（日历 App 没法登录），靠随机 token 防止别人看到
+// 订阅地址 /api/cal/<token>.ics 不用登录（日历 App 没法登录），靠随机 token 防止别人看到
 // token 存在 KV 的 calToken 里，后台可以重新生成（旧链接立即失效）
 import { dateMeaning } from '../src/admin/config.js'
 import { readJobs } from './adminData.js'

@@ -10,7 +10,7 @@
 - **公司**：看板 / 表格，顶部数字卡可筛选；公司页里是企業分析和它的选考（本選考 / インターン / イベント）
 - **选考**：流程环节摆成格子，点格子改状态；环节里记时间、地点、准备、面后记录
 - **备忘**：ES 模板、常用回答等
-- **日历订阅**：待办页底部生成私密 .ics 链接（`/api/cal/<token>.ics`，不经过 Access），token 存在 KV 的 `calToken`
+- **日历订阅**：待办页底部生成私密 .ics 链接（`/api/cal/<token>.ics`，不用登录），token 存在 KV 的 `calToken`
 - **让 Claude 录入**：日历页底部生成私密的 MCP 地址（`/api/cal/mcp/<token>`），在 claude.ai 里加成「自定义连接器」后，对话里贴邮件就能直接记进来（手机 App 也行）。只有查、加、改几个工具，没有删除；token 存在 KV 的 `mcpToken`，代码在 `worker/mcp.js`
 - **添加到主屏幕**：`public/jobhunt/` 里的 manifest 和图标
 - **导出 Excel**：随时下载 .xlsx 备份（不含图片）
@@ -40,19 +40,34 @@ npx wrangler kv key put jobhunt --path new.json --namespace-id d4ee7a4640ce4c3a9
 
 ## 登录
 
-由 Cloudflare Access（邮箱验证码）负责，代码里不保存任何密码。即使 Access 规则漏配，`worker/access.js` 也会校验 Access 令牌，没登录拿不到数据。
+账户＋密码，只有一个账户，代码在 `worker/auth.js`。仓库里不存密码，三样东西都是 Worker secret：
 
-Access 的设置（Zero Trust → Access → Applications）：
+| secret | 内容 |
+| --- | --- |
+| `LOGIN_USER` | 账户名，用邮箱（登录页上填的就是它） |
+| `LOGIN_PASSWORD_HASH` | 密码的 PBKDF2-SHA256 哈希（10 万次，带 salt） |
+| `SESSION_SECRET` | 会话签名用的随机串 |
 
-1. 一个应用保护整个 `job.kittywu.fyi`：Allow，Include → Emails → 只填自己的邮箱
-2. 一个应用给 `job.kittywu.fyi/api/cal/*`：Bypass → Everyone（日历 App 和 Claude 的连接器没法登录，靠 token 保护；MCP 接口也放在这个路径下面）
-3. 第 1 个应用的 **Application Audience (AUD) Tag** 填进 `wrangler.jsonc` 的 `ACCESS_AUD`
+设置 / 改密码：
+
+```bash
+node scripts/hash-password.mjs              # 输入密码，打印哈希和一个新的 SESSION_SECRET
+npx wrangler secret put LOGIN_USER
+npx wrangler secret put LOGIN_PASSWORD_HASH  # 粘贴脚本打印的哈希
+npx wrangler secret put SESSION_SECRET       # 粘贴脚本打印的随机串
+```
+
+secret 设好立刻生效，不用重新部署。改了密码或 `SESSION_SECRET`，所有设备都要重新登录。
+
+- 会话放在 HttpOnly + Secure + SameSite=Strict 的 cookie（`__Host-jh_session`）里，30 天有效，剩不到 15 天时自动续
+- 防暴力破解：同一个 IP 15 分钟内错 5 次先锁住；所有 IP 合计 1 小时内错 30 次全部锁 1 小时（计数在 KV 的 `loginfail:*`，自动过期）
+- 只有 `/api/admin/*` 要登录；`/api/cal/*`（日历订阅、AI 连接器）不用登录，靠 token
 
 ## 本地开发
 
 ```bash
 npm install
-echo DEV_BYPASS_ACCESS=1 > .dev.vars   # 本地跳过登录校验（此文件不会提交）
+echo DEV_BYPASS_LOGIN=1 > .dev.vars    # 本地跳过登录校验（此文件不会提交）
 npm run build
 npx wrangler dev --port 8788           # 本地 KV 数据存在 .wrangler/
 ```

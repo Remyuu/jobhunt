@@ -3,12 +3,14 @@
 // - PUT  /api/admin/data  ← { version, selections, companies }
 // - PUT  /api/admin/memos ← { version, memos }
 // - GET  /api/admin/cal   → { token }（日历订阅用）；POST /api/admin/cal 重新生成
-// - GET  /api/cal/<token>.ics → 日历订阅（不经过 Access，靠 token）
+// - POST /api/login  ← { user, password } → 登录，发会话 cookie；POST /api/logout 退出（见 worker/auth.js）
+// - GET  /api/cal/<token>.ics → 日历订阅（不用登录，靠 token）
 // - GET  /api/admin/mcp   → { token }（AI 连接器用）；POST /api/admin/mcp 重新生成
-// - POST /api/cal/mcp/<token> → AI 录入用的 MCP 接口（不经过 Access，靠 token；见 worker/mcp.js）
+// - POST /api/cal/mcp/<token> → AI 录入用的 MCP 接口（不用登录，靠 token；见 worker/mcp.js）
 // - POST /api/admin/images ← 图片本体（前端已压缩）→ { id }；GET /api/admin/images/<id> 取图
+// /api/admin/* 都要先登录
 // 保存时 version 不一致（别的设备改过）就返回 409 和最新数据
-import { checkAccess } from './access.js'
+import { checkSession, login, logout, renewSession } from './auth.js'
 import { calendar, getToken } from './calendar.js'
 import { getMcpToken, mcp } from './mcp.js'
 import { json, readImage, readJobs, readMemos, snapshot, writeImage, writeJobs, writeMemos } from './adminData.js'
@@ -55,9 +57,13 @@ async function getImage(env, id) {
 }
 
 async function admin(request, env, path) {
-  const denied = await checkAccess(request, env)
-  if (denied) return denied
+  const session = await checkSession(request, env)
+  if (session.denied) return session.denied
+  const res = await adminRoute(request, env, path)
+  return session.renew ? renewSession(res, env) : res
+}
 
+async function adminRoute(request, env, path) {
   const route = `${request.method} ${path}`
   if (route === 'GET /api/admin/data') return json(await snapshot(env))
   if (route === 'PUT /api/admin/data') return putData(request, env)
@@ -76,6 +82,8 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url)
     if (pathname.startsWith('/api/admin/')) return admin(request, env, pathname)
+    if (pathname === '/api/login' && request.method === 'POST') return login(request, env)
+    if (pathname === '/api/logout' && request.method === 'POST') return logout()
     const cal = pathname.match(/^\/api\/cal\/([0-9a-f]{40})\.ics$/)
     if (cal && request.method === 'GET') {
       if (cal[1] !== (await env.ADMIN_KV.get('calToken'))) return new Response('not found', { status: 404 })

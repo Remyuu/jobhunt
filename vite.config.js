@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
-// 整个站点在 Cloudflare Access 后面：手机「添加到主屏幕」去取图标时不带登录，拿到的是登录页，图标就出不来。
-// 所以构建时把图标直接写进页面和 manifest（data: 网址），不用再单独去取
+// 构建时把图标直接写进页面和 manifest（data: 网址），不用再单独去取
+// （以前整个站点在 Cloudflare Access 后面，单独取图标会拿到登录页；现在登录只管 /api/admin/*，留着也没坏处）
 const dataUrl = (file, type) => `data:${type};base64,${readFileSync(new URL(`./public/jobhunt/${file}`, import.meta.url)).toString('base64')}`
 
 const inlineIcons = () => ({

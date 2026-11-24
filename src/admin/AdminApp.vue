@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, watch, watchEffect } from 'vue'
+import { auth, logout } from './api'
 import { initSeen } from './changes'
 import './admin.css'
 import AddFab from './AddFab.vue'
@@ -8,6 +9,7 @@ import CompanyEdit from './CompanyEdit.vue'
 import CompanyList from './CompanyList.vue'
 import CompanyView from './CompanyView.vue'
 import Experience from './Experience.vue'
+import Login from './Login.vue'
 import MemoEdit from './MemoEdit.vue'
 import MonthCalendar from './MonthCalendar.vue'
 import Reminder from './Reminder.vue'
@@ -30,9 +32,22 @@ onMounted(reload)
 watch(() => state.snap, initSeen)
 // 从后台切回来（手机上放在主屏幕的 App 常常一开就是好几天）：重新读数据，倒计时也跟着更新
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && !state.busy && !document.querySelector('dialog[open]')) reload()
+  if (document.visibilityState === 'visible' && !auth.needLogin && !state.busy && !document.querySelector('dialog[open]')) reload()
 })
 const refresh = () => window.location.reload()
+
+// 登录成功：还没有数据就读一遍；编辑到一半过期的，页面原样留着，提示再保存一次
+function onLogin() {
+  auth.needLogin = false
+  if (!state.snap || state.error) reload()
+  else state.notice = '已重新登录，刚才没保存上的请再保存一次'
+}
+// 退出：清掉 cookie，内存里的数据也清掉
+async function onLogout() {
+  await logout()
+  state.snap = null
+  state.notice = ''
+}
 
 // 选考的页面属于「公司」这个标签，面试经验属于「备忘」
 const tab = computed(() => ({ s: 'c', x: 'm' })[route.parts[0]] ?? route.parts[0] ?? 'home')
@@ -89,7 +104,7 @@ const page = computed(() => {
         <button v-if="parent" type="button" class="top__back" @click="back(parent)">‹ 返回</button>
         <h1 v-else class="top__title">就活</h1>
         <span class="top__links">
-          <a href="/cdn-cgi/access/logout" class="top__link">退出</a>
+          <button type="button" class="top__link" @click="onLogout">退出</button>
         </span>
       </div>
       <nav class="tabs">
@@ -122,5 +137,6 @@ const page = computed(() => {
     </main>
     <AddFab v-if="showFab && state.snap" />
     <Reminder v-if="state.snap" />
+    <Login v-if="auth.needLogin" @done="onLogin" />
   </div>
 </template>
