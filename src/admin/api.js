@@ -10,7 +10,8 @@ export class ConflictError extends Error {
 }
 
 // 登录状态：没登录 / 会话过期时接口返回 401，needLogin 变成 true，AdminApp 盖上登录页
-export const auth = reactive({ needLogin: false })
+// me：当前账户 { email, owner, hasPassword }（登录后读一次）
+export const auth = reactive({ needLogin: false, me: null })
 
 const send = async (url, init) => {
   const res = await fetch(url, { cache: 'no-store', ...init }).catch(() => {
@@ -59,5 +60,17 @@ export async function login(user, password) {
 
 export async function logout() {
   await fetch('/api/logout', { method: 'POST' }).catch(() => null)
+  auth.me = null
   auth.needLogin = true
 }
+
+export const loadMe = async () => (auth.me = await send('/api/admin/me'))
+
+// 设 / 改密码；current = 现在的密码（第一次设、或刚用 Google 登录时不用）
+export async function setPassword(password, current = '') {
+  await send('/api/admin/password', jsonInit('POST', { password, current }))
+  if (auth.me) auth.me.hasPassword = true
+}
+
+// 发一个邀请码（只有 owner 能用）→ { code, days }
+export const createInvite = () => send('/api/admin/invites', { method: 'POST' })

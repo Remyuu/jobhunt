@@ -28,6 +28,12 @@
 | `img:<id>` | 图片，一张一个键（上传前在浏览器里压缩） |
 | `calToken` | 日历订阅的 token |
 | `mcpToken` | AI 连接器（MCP）的 token |
+| `account:<id>` | 账户 `{ id, email, hash, ver }`（hash 是密码的 PBKDF2） |
+| `email:<邮箱>` | 账户 id |
+| `invite:<码>` | 邀请码（7 天后自动过期） |
+| `u:<id>:*` | 其他账户的数据，键名同上 |
+| `tok:cal:<token>` / `tok:mcp:<token>` | 其他账户的 token → 账户 id |
+| `loginfail:*` | 试错次数（自动过期） |
 
 每次保存 version +1；提交时 version 和服务器上的不一致（别的设备改过）就返回 409 和最新数据。
 
@@ -38,36 +44,39 @@ npx wrangler kv key get jobhunt --namespace-id d4ee7a4640ce4c3a947b30459dbfe398 
 npx wrangler kv key put jobhunt --path new.json --namespace-id d4ee7a4640ce4c3a947b30459dbfe398 --remote
 ```
 
-## 登录
+## 登录和账户
 
-账户＋密码，只有一个账户，代码在 `worker/auth.js`。仓库里不存密码，三样东西都是 Worker secret：
+可以有多个账户，**每个账户只能看到、改自己的数据**。代码在 `worker/auth.js`。
+
+- **注册**：登录页点「第一次用？」，填邀请码，用 Google 注册（Google 已经确认过邮箱是本人的，所以不用发验证码邮件）。`OWNER_EMAIL` 那个邮箱不用邀请码，注册后直接接上原来的数据
+- **设密码**：注册后会提示设一个密码；之后用「邮箱＋密码」或 Google 都能登录
+- **忘了密码**：用 Google 登录，15 分钟内在「日历」页底部的「账户」里不用旧密码就能重设
+- **邀请码**：只有 owner 能在「账户」里生成，7 天有效，用一次就失效
+- 会话放在 HttpOnly + Secure + SameSite=Strict 的 cookie 里，30 天有效，剩不到 15 天自动续；改了密码，别的设备上的登录全部失效
+- 防暴力破解：同一个 IP 15 分钟内错 5 次先锁住；所有 IP 合计 1 小时内错 30 次全部锁 1 小时（密码、邀请码都算）
+- 只有 `/api/admin/*` 要登录；日历订阅和 AI 连接器不用登录，靠 token 找到是哪个账户
+
+Worker secret（`npx wrangler secret put <名字>`，不写进仓库）：
 
 | secret | 内容 |
 | --- | --- |
-| `LOGIN_USER` | 账户名，用邮箱（登录页上填的就是它） |
-| `LOGIN_PASSWORD_HASH` | 密码的 PBKDF2-SHA256 哈希（10 万次，带 salt） |
-| `SESSION_SECRET` | 会话签名用的随机串 |
+| `SESSION_SECRET` | 会话签名用的随机串（`openssl rand -base64 32`） |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google Cloud 里建的 OAuth 客户端（类型「Web 应用」，重定向 URI 填 `https://job.kittywu.fyi/api/auth/google/callback`） |
+| `OWNER_EMAIL` | 自己登录 Google 用的邮箱 |
 
-设置 / 改密码：
+### 数据怎么分开
 
-```bash
-node scripts/hash-password.mjs              # 输入密码，打印哈希和一个新的 SESSION_SECRET
-npx wrangler secret put LOGIN_USER
-npx wrangler secret put LOGIN_PASSWORD_HASH  # 粘贴脚本打印的哈希
-npx wrangler secret put SESSION_SECRET       # 粘贴脚本打印的随机串
-```
+所有读写都经过 `worker/adminData.js` 的 `space(账户 id)`，账户 id 只从登录会话（签了名）或 token 里来，不看请求里传的东西。
 
-secret 设好立刻生效，不用重新部署。改了密码或 `SESSION_SECRET`，所有设备都要重新登录。
-
-- 会话放在 HttpOnly + Secure + SameSite=Strict 的 cookie（`__Host-jh_session`）里，30 天有效，剩不到 15 天时自动续
-- 防暴力破解：同一个 IP 15 分钟内错 5 次先锁住；所有 IP 合计 1 小时内错 30 次全部锁 1 小时（计数在 KV 的 `loginfail:*`，自动过期）
-- 只有 `/api/admin/*` 要登录；`/api/cal/*`（日历订阅、AI 连接器）不用登录，靠 token
+- owner（最早的账户）用原来那些不带前缀的键（`jobhunt`、`memos`、`img:*`、`calToken`、`mcpToken`），数据不用搬，每天早上的同步照常
+- 其他账户的键都带 `u:<账户 id>:` 前缀
 
 ## 本地开发
 
 ```bash
 npm install
-echo DEV_BYPASS_LOGIN=1 > .dev.vars    # 本地跳过登录校验（此文件不会提交）
+echo DEV_BYPASS_LOGIN=1 > .dev.vars    # 本地跳过登录，当成 owner（此文件不会提交）
+# 要测登录：不写 DEV_BYPASS_LOGIN，改写 SESSION_SECRET=随便 / OWNER_EMAIL=… / DEV_FAKE_GOOGLE=1（用假的 Google 登录页）
 npm run build
 npx wrangler dev --port 8788           # 本地 KV 数据存在 .wrangler/
 ```

@@ -1,19 +1,8 @@
 // 日历订阅：把进行中的选考里有日期的环节输出成 .ics，手机日历订阅后自动出现、自动提醒
 // 订阅地址 /api/cal/<token>.ics 不用登录（日历 App 没法登录），靠随机 token 防止别人看到
-// token 存在 KV 的 calToken 里，后台可以重新生成（旧链接立即失效）
+// token 每个账户一个（见 adminData.js 的 getToken），后台可以重新生成（旧链接立即失效）
 import { dateMeaning } from '../src/admin/config.js'
 import { readJobs } from './adminData.js'
-
-const TOKEN_KEY = 'calToken'
-
-export async function getToken(env, rotate = false) {
-  let token = rotate ? null : await env.ADMIN_KV.get(TOKEN_KEY)
-  if (!token) {
-    token = [...crypto.getRandomValues(new Uint8Array(20))].map((b) => b.toString(16).padStart(2, '0')).join('')
-    await env.ADMIN_KV.put(TOKEN_KEY, token)
-  }
-  return token
-}
 
 const ENDED = ['fail', 'decline', 'missed']
 
@@ -74,8 +63,8 @@ function event(sel, st, company, origin) {
   return lines
 }
 
-export async function calendar(env, origin) {
-  const { selections, companies } = await readJobs(env)
+export async function calendar(env, ns, origin) {
+  const { selections, companies } = await readJobs(env, ns)
   const name = (id) => (companies.find((c) => c.id === id)?.name ?? '').replace(/株式会社|（株）|\(株\)/g, '').trim()
   const lines = [
     'BEGIN:VCALENDAR',

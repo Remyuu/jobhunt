@@ -14,5 +14,5 @@
   },
   // 和原来主页 /admin 用的是同一个 KV，数据不用搬
   "kv_namespaces": [{ "binding": "ADMIN_KV", "id": "d4ee7a4640ce4c3a947b30459dbfe398" }]
-  // 登录用的 LOGIN_USER / LOGIN_PASSWORD_HASH / SESSION_SECRET 是 Worker secret，不写在这里（见 worker/auth.js）
+  // 登录用的 SESSION_SECRET / GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / OWNER_EMAIL 是 Worker secret，不写在这里（见 worker/auth.js）
 }

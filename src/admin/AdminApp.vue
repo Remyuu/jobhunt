@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onMounted, watch, watchEffect } from 'vue'
-import { auth, logout } from './api'
+import { computed, onMounted, ref, watch, watchEffect } from 'vue'
+import { auth, loadMe, logout } from './api'
 import { initSeen } from './changes'
 import './admin.css'
 import AddFab from './AddFab.vue'
@@ -17,6 +17,7 @@ import MemoList from './MemoList.vue'
 import MemoView from './MemoView.vue'
 import SelectionEdit from './SelectionEdit.vue'
 import SelectionView from './SelectionView.vue'
+import SetPassword from './SetPassword.vue'
 import { back, go, route } from './router'
 import { agenda, findSelection, reload, state, urgentCount } from './store'
 
@@ -42,12 +43,24 @@ function onLogin() {
   if (!state.snap || state.error) reload()
   else state.notice = '已重新登录，刚才没保存上的请再保存一次'
 }
-// 退出：清掉 cookie，内存里的数据也清掉
+// 退出：清掉 cookie 和这台设备上记的「看过的样子」（里面有公司名、日期），再整页刷新，内存里什么都不留
+// 这样同一台设备换别的账户登录，也看不到上一个账户的东西
 async function onLogout() {
   await logout()
-  state.snap = null
-  state.notice = ''
+  try {
+    for (const k of ['admin.seen', 'admin.reminded']) localStorage.removeItem(k)
+  } catch {
+    // 存储用不了就算了
+  }
+  location.reload()
 }
+// 读到数据后看一下是哪个账户；用 Google 注册 / 登录后还没设密码的，提示设一个（「以后再说」就这次不再提示）
+watch(
+  () => state.snap,
+  (snap) => snap && !auth.me && loadMe().catch(() => {}),
+)
+const pwSkipped = ref(false)
+const askPassword = computed(() => auth.me && !auth.me.hasPassword && !pwSkipped.value && !auth.needLogin)
 
 // 选考的页面属于「公司」这个标签，面试经验属于「备忘」
 const tab = computed(() => ({ s: 'c', x: 'm' })[route.parts[0]] ?? route.parts[0] ?? 'home')
@@ -137,6 +150,7 @@ const page = computed(() => {
     </main>
     <AddFab v-if="showFab && state.snap" />
     <Reminder v-if="state.snap" />
+    <SetPassword v-if="askPassword" @close="pwSkipped = true" />
     <Login v-if="auth.needLogin" @done="onLogin" />
   </div>
 </template>

@@ -1,20 +1,10 @@
 // AI 录入用的 MCP 接口：在 Claude（网页 / 手机 App）里加成「自定义连接器」，就能让它直接往这里记东西
 // 地址 /api/cal/mcp/<token>：不用登录（AI 没法输密码），靠随机 token 保护；放在 /api/cal/ 下面是以前 Access 的 Bypass 规则留下的
-// token 存在 KV 的 mcpToken 里，和日历订阅的 token 分开（这个能写数据）；后台可以重新生成，旧地址立即失效
+// token 每个账户一个（见 adminData.js 的 getToken），和日历订阅的 token 分开（这个能写数据）；后台可以重新生成，旧地址立即失效
+// 读写的是 token 所属账户的数据（ctx.ns），碰不到别的账户
 // 只给几个小工具（查、加、改），没有删除，也不让 AI 整份覆盖数据；KV 格式和网页保存的一样
 import { companyFields, defaultFlow, kinds, priorities, stageStatuses } from '../src/admin/config.js'
 import { readJobs, readMemos, writeJobs, writeMemos } from './adminData.js'
-
-const TOKEN_KEY = 'mcpToken'
-
-export async function getMcpToken(env, rotate = false) {
-  let token = rotate ? null : await env.ADMIN_KV.get(TOKEN_KEY)
-  if (!token) {
-    token = [...crypto.getRandomValues(new Uint8Array(20))].map((b) => b.toString(16).padStart(2, '0')).join('')
-    await env.ADMIN_KV.put(TOKEN_KEY, token)
-  }
-  return token
-}
 
 // ---------- 和网页（src/admin/store.js）一样的小工具 ----------
 
@@ -131,8 +121,8 @@ const tools = [
     },
     annotations: { readOnlyHint: true },
     inputSchema: { type: 'object', properties: { query: { type: 'string', description: '只看名字里包含这段文字的公司（可选）' } } },
-    async run({ query }, { env }) {
-      const { selections, companies } = await readJobs(env)
+    async run({ query }, { env, ns }) {
+      const { selections, companies } = await readJobs(env, ns)
       const list = companies
         .filter((c) => !query || c.name.includes(query) || shortName(c.name).includes(shortName(query)))
         .map((c) => compact({ id: c.id, name: c.name, priority: c.priority, selections: selections.filter((s) => s.companyId === c.id).map((s) => compact({ id: s.id, kind: s.kind, course: s.course, stages: s.stages.map(briefStage) })) }))
@@ -145,8 +135,8 @@ const tools = [
     description: '一家公司的企業分析（全部项目）和它每条选考的完整内容（地点、准备、记录等）。',
     annotations: { readOnlyHint: true },
     inputSchema: { type: 'object', properties: { company: { type: 'string', description: '公司的 id 或名字' } }, required: ['company'] },
-    async run({ company }, { env, origin }) {
-      const { selections, companies } = await readJobs(env)
+    async run({ company }, { env, ns, origin }) {
+      const { selections, companies } = await readJobs(env, ns)
       const c = findCompany(companies, company) ?? fail(`没找到「${company}」`)
       return compact({ id: c.id, name: c.name, priority: c.priority, fields: compact(c.fields ?? {}), note: c.note, selections: selections.filter((s) => s.companyId === c.id).map((s) => viewSelection(s, fullStage, origin)) })
     },
@@ -167,10 +157,10 @@ const tools = [
         stages: { type: 'array', description: '本選考的流程，按顺序。只知道名字就写名字，知道日期等就写对象', items: { anyOf: [{ type: 'string' }, { type: 'object', properties: stageProps, required: ['name'] }] } },
       },
     },
-    async run({ name, priority, fields, course, stages }, { env, origin }) {
+    async run({ name, priority, fields, course, stages }, { env, ns, origin }) {
       name = String(name ?? '').trim()
       if (!name) fail('没写公司名')
-      const jobs = await readJobs(env)
+      const jobs = await readJobs(env, ns)
       const dup = jobs.companies.find((c) => shortName(c.name) === shortName(name))
       if (dup) fail(`「${dup.name}」已经有了（id ${dup.id}）。要改它用 update_company，要加选考用 add_selection`)
       const c = { id: uid(), name, priority: '', fields: {}, hidden: [], events: [] }
@@ -178,7 +168,7 @@ const tools = [
       const sel = newSelection(c.id, { kind: '本選考', course, stages })
       jobs.companies.push(c)
       jobs.selections.push(sel)
-      await writeJobs(env, jobs.version + 1, jobs.selections, jobs.companies)
+      await writeJobs(env, ns, jobs.version + 1, jobs.selections, jobs.companies)
       return { saved: true, company: { id: c.id, name: c.name }, selection: viewSelection(sel, briefStage, origin) }
     },
   },
@@ -197,11 +187,11 @@ const tools = [
         note: { type: 'string', description: '公司的备注。会整段替换原来的：先用 get_company 读出现有备注，把新内容合并进去，再传合并后的全文；原有内容不要删' },
       },
     },
-    async run({ company, priority, fields, note }, { env }) {
-      const jobs = await readJobs(env)
+    async run({ company, priority, fields, note }, { env, ns }) {
+      const jobs = await readJobs(env, ns)
       const c = findCompany(jobs.companies, company) ?? fail(`没找到「${company}」，新公司用 add_company`)
       patchCompany(c, { priority, fields, note })
-      await writeJobs(env, jobs.version + 1, jobs.selections, jobs.companies)
+      await writeJobs(env, ns, jobs.version + 1, jobs.selections, jobs.companies)
       return { saved: true, company: compact({ id: c.id, name: c.name, priority: c.priority, fields: compact(c.fields ?? {}), note: c.note }) }
     },
   },
@@ -222,13 +212,13 @@ const tools = [
         stages: { type: 'array', description: '环节，按顺序。不写的话本選考 / インターン用默认流程，イベント为空', items: { anyOf: [{ type: 'string' }, { type: 'object', properties: stageProps, required: ['name'] }] } },
       },
     },
-    async run({ company, ...rest }, { env, origin }) {
-      const jobs = await readJobs(env)
+    async run({ company, ...rest }, { env, ns, origin }) {
+      const jobs = await readJobs(env, ns)
       let c = findCompany(jobs.companies, company)
       if (!c) jobs.companies.push((c = { id: uid(), name: String(company).trim(), priority: '', fields: {}, hidden: [], events: [], auto: true }))
       const sel = newSelection(c.id, rest)
       jobs.selections.push(sel)
-      await writeJobs(env, jobs.version + 1, jobs.selections, jobs.companies)
+      await writeJobs(env, ns, jobs.version + 1, jobs.selections, jobs.companies)
       return { saved: true, company: { id: c.id, name: c.name }, selection: viewSelection(sel, briefStage, origin) }
     },
   },
@@ -247,8 +237,8 @@ const tools = [
         ...stageProps,
       },
     },
-    async run({ selection_id, stage_id, before, ...patch }, { env, origin }) {
-      const jobs = await readJobs(env)
+    async run({ selection_id, stage_id, before, ...patch }, { env, ns, origin }) {
+      const jobs = await readJobs(env, ns)
       const sel = jobs.selections.find((s) => s.id === selection_id) ?? fail(`没有 id 是「${selection_id}」的选考，先用 overview 查一下`)
       let st = stage_id ? (sel.stages.find((x) => x.id === stage_id) ?? fail(`这条选考里没有 id 是「${stage_id}」的环节`)) : sel.stages.find((x) => x.name === String(patch.name ?? '').trim())
       const added = !st
@@ -259,7 +249,7 @@ const tools = [
         sel.stages.splice(at < 0 ? sel.stages.length : at, 0, st)
       }
       sel.updatedAt = new Date().toISOString()
-      await writeJobs(env, jobs.version + 1, jobs.selections, jobs.companies)
+      await writeJobs(env, ns, jobs.version + 1, jobs.selections, jobs.companies)
       return { saved: true, added, stage: fullStage(st), selection: viewSelection(sel, briefStage, origin) }
     },
   },
@@ -269,15 +259,15 @@ const tools = [
     description: '新增一条备忘（ES 的回答、常用自我介绍、想记下来的信息等）。正文可以用 Markdown。',
     annotations: { destructiveHint: false },
     inputSchema: { type: 'object', required: ['title', 'body'], properties: { title: { type: 'string' }, body: { type: 'string' } } },
-    async run({ title, body }, { env, origin }) {
+    async run({ title, body }, { env, ns, origin }) {
       title = String(title ?? '').trim()
       body = String(body ?? '')
       if (!title && !body.trim()) fail('标题和正文至少写一个')
-      const data = await readMemos(env)
+      const data = await readMemos(env, ns)
       const now = new Date().toISOString()
       const memo = { title, body, id: uid(), createdAt: now, updatedAt: now }
       data.memos.push(memo)
-      await writeMemos(env, data.version + 1, data.memos)
+      await writeMemos(env, ns, data.version + 1, data.memos)
       return { saved: true, memo: { id: memo.id, title, url: `${origin}/#/m/${memo.id}` } }
     },
   },
@@ -358,12 +348,12 @@ async function handle(msg, ctx) {
 
 const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
 
-export async function mcp(request, env) {
+export async function mcp(request, env, ns) {
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } })
   const body = await request.json().catch(() => undefined)
   if (body === undefined) return reply({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } }, 400)
 
-  const ctx = { env, origin: new URL(request.url).origin }
+  const ctx = { env, ns, origin: new URL(request.url).origin }
   if (Array.isArray(body)) {
     const out = []
     for (const msg of body) out.push(await handle(msg, ctx)) // 按顺序做，免得同时写 KV 互相盖掉
