@@ -63,6 +63,45 @@ function event(sel, st, company, origin) {
   return lines
 }
 
+// 每天完成了什么：把标成 done 的环节按完成日（doneAt，没有就用环节日期）归到一天，
+// 每天一个全天事件「✅ 完成 N 件」，不带提醒。选考后来挂了也照样算——做过的事就是做过了
+const DONE_DAYS = 120
+function doneEvents(selections, name, origin) {
+  const jst = (ms) => new Date(ms + 9 * 36e5).toISOString().slice(0, 10)
+  const since = jst(Date.now() - DONE_DAYS * 864e5)
+  const today = jst(Date.now())
+  const days = new Map()
+  for (const sel of selections) {
+    for (const st of sel.stages ?? []) {
+      if (st.status !== 'done') continue
+      const day = (st.doneAt || st.date || '').slice(0, 10)
+      // 提前做完、又没记 doneAt 的（日期还在将来）不知道哪天做的，不放
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < since || day > today) continue
+      if (!days.has(day)) days.set(day, [])
+      days.get(day).push({ time: st.doneAt ? '' : st.time || '', text: `${name(sel.companyId)} ${st.name}` })
+    }
+  }
+  const out = []
+  for (const [day, items] of [...days].sort(([a], [b]) => a.localeCompare(b))) {
+    items.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'))
+    const head = items.slice(0, 2).map((i) => i.text).join('・')
+    const title = `✅ 完成${items.length}件：${head}${items.length > 2 ? ' 等' : ''}`
+    const desc = items.map((i) => `✓ ${i.time ? `${i.time} ` : ''}${i.text}`).join('\n')
+    out.push(
+      'BEGIN:VEVENT',
+      `UID:done-${ymd(day)}@kittywu.fyi`,
+      `DTSTAMP:${stamp()}`,
+      `SUMMARY:${esc(title)}`,
+      `DTSTART;VALUE=DATE:${ymd(day)}`,
+      `DTEND;VALUE=DATE:${ymd(nextDay(day))}`,
+      'TRANSP:TRANSPARENT',
+      `DESCRIPTION:${esc(`${desc}\n\n${origin}/admin`)}`,
+      'END:VEVENT',
+    )
+  }
+  return out
+}
+
 export async function calendar(env, ns, origin) {
   const { selections, companies } = await readJobs(env, ns)
   const name = (id) => (companies.find((c) => c.id === id)?.name ?? '').replace(/株式会社|（株）|\(株\)/g, '').trim()
@@ -93,6 +132,7 @@ export async function calendar(env, ns, origin) {
       if (st.date && ['todo', 'booked'].includes(st.status)) lines.push(...event(sel, st, name(sel.companyId), origin))
     }
   }
+  lines.push(...doneEvents(selections, name, origin))
   lines.push('END:VCALENDAR')
   return new Response(lines.map(fold).join('\r\n') + '\r\n', {
     headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-store' },
