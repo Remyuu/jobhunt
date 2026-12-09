@@ -47,8 +47,7 @@ const groups = computed(() => {
   return memoPhases.map((p) => {
     const items = list.filter((m) => (m.phase || 'explore') === p.key)
     const events = p.key === 'explore' ? [...(c.events ?? [])].sort((x, y) => (y.date || '').localeCompare(x.date || '')) : []
-    const note = p.key === 'explore' && c.note?.trim() ? c.note : ''
-    return { ...p, items, events, note, count: items.length + events.length + (note ? 1 : 0) }
+    return { ...p, items, events, count: items.length + events.length }
   })
 })
 
@@ -119,6 +118,20 @@ const link = (key) => company.value.fields?.[key]?.trim()
       </div>
     </dl>
 
+    <!-- 公司概要：AI 整理的长笔记，直接摆出来（太长先露开头） -->
+    <template v-if="company.note?.trim() || more.length">
+      <p class="section-label">公司概要</p>
+      <div class="panel">
+        <dl v-if="more.length" class="kv">
+          <template v-for="f in more" :key="f.key">
+            <dt>{{ f.label }}</dt>
+            <dd>{{ f.value }}</dd>
+          </template>
+        </dl>
+        <Fold v-if="company.note?.trim()" :text="company.note" :class="{ 'note--gap': more.length }" />
+      </div>
+    </template>
+
     <!-- 选考：点进公司多半是想看选考走到哪了 -->
     <p class="section-label">这家公司的选考</p>
     <ul class="sels">
@@ -182,22 +195,9 @@ const link = (key) => company.value.fields?.[key]?.trim()
               <small class="memo__date">{{ md(e.date) }}</small>
             </div>
           </div>
-          <div v-if="g.note" class="memo__item">
-            <span class="who who--ai">AI</span>
-            <Fold class="memo__text" :text="g.note" />
-          </div>
         </div>
       </details>
 
-      <details v-if="more.length" class="sec">
-        <summary>其他项目<span class="sec__meta">{{ more.length }} 项</span></summary>
-        <dl class="kv sec__body">
-          <template v-for="f in more" :key="f.key">
-            <dt>{{ f.label }}</dt>
-            <dd>{{ f.value }}</dd>
-          </template>
-        </dl>
-      </details>
 
       <details v-if="mine.length" class="sec">
         <summary>我的看法<span class="sec__meta">{{ mine.length }} 项</span></summary>
@@ -228,6 +228,12 @@ const link = (key) => company.value.fields?.[key]?.trim()
 </template>
 
 <style scoped>
+.note--gap {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--c-line);
+}
+
 .subline {
   margin: -4px 0 6px;
   font-size: 13px;
