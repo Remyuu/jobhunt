@@ -79,13 +79,29 @@ export const priorities = ['第一志望', '高', '中', '低']
 // long 用多行输入，url 显示成链接，unit 是单位，options 是点选（也能自己写别的）
 // 以前有、现在去掉的项目，填过的内容不删，在「以前填的」里还能看到
 export const companySections = [
+  // 公司页最上面的小表：只放一眼要看的这几项，其余写在备忘里
+  {
+    key: 'core',
+    title: '关键项目',
+    fields: [
+      { key: 'course', label: '应聘职种', example: '投递的職種，没投写 IT 相关的' },
+      { key: 'startingPay', label: '初任給 修士', unit: '万円', example: '25.8；含固定残業写明细' },
+      { key: 'annualPay', label: '年収 新卒', example: '1年目 450、2年目 520' },
+      { key: 'overtime', label: '平均残業', unit: 'h/月', example: '20' },
+      { key: 'holidays', label: '年間休日', unit: '日', example: '125' },
+      { key: 'housing', label: '住宅手当・寮' },
+      { key: 'foreignNewGrad', label: '留学生採用', options: ['あり', 'なし'] },
+      { key: 'location', label: '勤務地' },
+      { key: 'transfer', label: '转勤', options: ['なし', '少ない', 'あり'] },
+      { key: 'remote', label: '远程', options: ['可', '一部', '不可'] },
+    ],
+  },
   {
     key: 'basic',
     title: '基本信息',
     fields: [
       { key: 'industry', label: '行业', options: ['メーカー', 'IT・SIer', 'IT・自社サービス', 'ユーザー系IT', 'コンサル', '金融', '商社', 'インフラ', '物流', '人材', 'その他'] },
       { key: 'employees', label: '员工数' },
-      { key: 'location', label: '勤務地' },
       { key: 'founded', label: '设立', unit: '年', example: '1994' },
       { key: 'url', label: '公司 HP', url: true },
       { key: 'recruitUrl', label: '採用 HP', url: true },
@@ -93,29 +109,15 @@ export const companySections = [
       { key: 'appeal', label: '我看中的点', long: true },
     ],
   },
+  // 以前的细项：不删，折叠；新的信息多半写在备忘里
   {
-    key: 'work',
-    title: '待遇·工作方式',
+    key: 'more',
+    title: '其他项目',
     fields: [
-      { key: 'course', label: '職種・コース', example: '投递的職種，没投写 IT 相关的' },
-      { key: 'startingPay', label: '初任給（月）', unit: '万円', example: '修士的，25.8；含固定残業写明细' },
-      { key: 'annualPay', label: '年収（新卒）', example: '修士的，1年目 450、2年目 520' },
       { key: 'raise', label: '昇給・昇格', example: '年1回（4月）' },
       { key: 'bonus', label: '賞与' },
-      { key: 'holidays', label: '年間休日', unit: '日', example: '125' },
-      { key: 'overtime', label: '平均残業', unit: 'h/月', example: '20' },
-      { key: 'transfer', label: '转勤', options: ['なし', '少ない', 'あり'] },
-      { key: 'housing', label: '住宅手当' },
-      { key: 'remote', label: '远程', options: ['可', '一部', '不可'] },
-    ],
-  },
-  {
-    key: 'intl',
-    title: '留学生·技术',
-    fields: [
-      { key: 'foreignNewGrad', label: '留学生新卒採用', options: ['あり', 'なし'] },
-      { key: 'japanese', label: '日本語', options: ['不問', '日常会話', 'ビジネス', 'N2', 'N1'] },
       { key: 'foreign', label: '外国籍社員', options: ['あり', 'なし'] },
+      { key: 'japanese', label: '日本語', options: ['不問', '日常会話', 'ビジネス', 'N2', 'N1'] },
       { key: 'devStyle', label: '开发体制', options: ['自社開発', '受託', 'SIer', '社内SE', 'SES'] },
       { key: 'techStack', label: '技术栈' },
     ],
@@ -151,6 +153,13 @@ export const fieldText = (f, value) => (f.unit && /^[\d.,〜~\-\s]+$/.test(value
 
 // 选考详情顶部公司卡上显示的几项（填了的才显示）
 export const summaryFields = ['industry', 'startingPay', 'location']
+
+// 公司备忘按选考阶段分三组
+export const memoPhases = [
+  { key: 'explore', title: '说明会・了解', hint: '能不能进、过得好不好' },
+  { key: 'screen', title: 'ES・面试', hint: '做什么、为什么是这家' },
+  { key: 'final', title: '内定前', hint: '能不能长期待' },
+]
 
 export const eventTypes = ['说明会', 'OB/OG', '座谈会', '面谈', '其他']
 

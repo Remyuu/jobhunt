@@ -5,10 +5,10 @@ import Fold from './Fold.vue'
 import ImageList from './ImageList.vue'
 import StageGrid from './StageGrid.vue'
 import StageSheet from './StageSheet.vue'
-import { companyFields, companySections, fieldText, hiddenLegacy, legacyLabels } from './config'
+import { companyFields, companySections, fieldText, hiddenLegacy, legacyLabels, memoPhases } from './config'
 import { markdown } from './markdown'
 import { go } from './router'
-import { findCompany, nextEvent, progressLabel, selectionsOf, shortDate } from './store'
+import { commit, findCompany, nextEvent, OFFER, progressLabel, selectionsOf, shortDate, today, uid } from './store'
 
 const props = defineProps({ id: { type: String, required: true } })
 
@@ -16,27 +16,76 @@ const company = computed(() => findCompany(props.id))
 const sels = computed(() => selectionsOf(props.id))
 // 点了哪条选考的哪个环节（弹出改状态的面板）
 const picked = ref(null)
+const hidden = computed(() => new Set(company.value.hidden ?? []))
+const val = (f) => company.value.fields?.[f.key]?.trim() ?? ''
+const fieldsOf = (key) => companySections.find((s) => s.key === key).fields.filter((f) => !hidden.value.has(f.key))
 
-// 公司信息的几块（基本信息、待遇、留学生·技术）：没填的也列出来，显示「待确认」，
-// 说明会、面试时看着空的地方去问，不会以为信息已经齐了。
-// 「我的看法」是自己写的，只显示填了的。被「小眼睛」隐藏的项目都不显示。
-const sections = computed(() => {
-  const c = company.value
-  const hidden = new Set(c.hidden ?? [])
-  return companySections
-    .map((s) => {
-      const items = s.fields
-        .filter((f) => !hidden.has(f.key) && !['url', 'recruitUrl', 'appeal'].includes(f.key))
-        .map((f) => {
-          const v = c.fields?.[f.key]?.trim()
-          return { ...f, value: v ? fieldText(f, v) : '', missing: !v }
-        })
-        .filter((f) => s.key !== 'me' || !f.missing)
-      return { ...s, items, filled: items.filter((f) => !f.missing).length }
-    })
-    .filter((s) => s.filled || s.key !== 'me')
+// 最上面的小表：只放关键几项，没填的显示「待确认」
+const core = computed(() => fieldsOf('core').map((f) => ({ ...f, value: val(f) && fieldText(f, val(f)) })))
+// 公司名下面一行：行业 · 员工数 · 设立
+const subline = computed(() => fieldsOf('basic').filter((f) => ['industry', 'employees', 'founded'].includes(f.key) && val(f)).map((f) => (f.key === 'founded' ? `${val(f).replace(/年$/, '')} 年设立` : val(f))).join(' · '))
+// 其他项目、「我的看法」：只显示填了的
+const filledOf = (key) => fieldsOf(key).filter((f) => val(f)).map((f) => ({ ...f, value: fieldText(f, val(f)) }))
+const more = computed(() => filledOf('more'))
+const mine = computed(() => filledOf('me'))
+
+// 现在走到哪一关：最终面接/内定走到了 → 内定前；投了的选考有做完的环节 → ES・面试；否则 → 说明会・了解
+const FINAL = /最終|最终/
+const phase = computed(() => {
+  const real = sels.value.filter((s) => s.kind !== 'イベント')
+  const reached = (st, i, all) => st.status !== 'todo' || all[i - 1]?.status === 'done'
+  if (real.some((s) => s.stages.some((st, i, all) => (FINAL.test(st.name) || OFFER.test(st.name)) && reached(st, i, all)))) return 'final'
+  if (real.some((s) => s.stages.some((st) => st.status === 'done'))) return 'screen'
+  return 'explore'
 })
-const events = computed(() => [...(company.value.events ?? [])].sort((a, b) => (b.date || '').localeCompare(a.date || '')))
+
+// 备忘：我写的、AI 写的都在这里，按阶段分三组。
+// 以前的说明会记录算「我」，以前的笔记算「AI」，都放在第一组（原样保留，在编辑页改）
+const groups = computed(() => {
+  const c = company.value
+  const list = [...(c.memos ?? [])].reverse().sort((x, y) => (y.date || '').localeCompare(x.date || ''))
+  return memoPhases.map((p) => {
+    const items = list.filter((m) => (m.phase || 'explore') === p.key)
+    const events = p.key === 'explore' ? [...(c.events ?? [])].sort((x, y) => (y.date || '').localeCompare(x.date || '')) : []
+    const note = p.key === 'explore' && c.note?.trim() ? c.note : ''
+    return { ...p, items, events, note, count: items.length + events.length + (note ? 1 : 0) }
+  })
+})
+
+// 记一笔：默认记到现在这一关
+const draft = ref('')
+const draftPhase = ref('')
+const saving = ref(false)
+const addMemo = async () => {
+  const text = draft.value.trim()
+  if (!text || saving.value) return
+  saving.value = true
+  const memo = { id: uid(), phase: draftPhase.value || phase.value, by: 'me', date: today(), text }
+  const ok = await commit((_, list) => {
+    const c = list.find((x) => x.id === props.id)
+    c.memos = [...(c.memos ?? []), memo]
+  })
+  saving.value = false
+  if (ok) draft.value = ''
+}
+// 改一条：清空再保存就是删掉
+const editing = ref(null)
+const editText = ref('')
+const startEdit = (m) => {
+  editing.value = m.id
+  editText.value = m.text
+}
+const saveEdit = async (m) => {
+  const text = editText.value.trim()
+  if (!text && !confirm('内容清空了，删掉这条备忘？')) return
+  const ok = await commit((_, list) => {
+    const c = list.find((x) => x.id === props.id)
+    c.memos = text ? c.memos.map((x) => (x.id === m.id ? { ...x, text } : x)) : c.memos.filter((x) => x.id !== m.id)
+  })
+  if (ok) editing.value = null
+}
+const md = (d) => d?.slice(5).replace('-', '/') ?? ''
+
 // 精简前的项目里填过的内容
 const legacy = computed(() =>
   Object.entries(company.value.fields ?? {})
@@ -55,13 +104,22 @@ const link = (key) => company.value.fields?.[key]?.trim()
     </div>
 
     <h2 class="detail-title">{{ company.name }}</h2>
+    <p v-if="subline" class="subline">{{ subline }}</p>
     <div class="detail-tags">
       <span v-if="company.priority" class="tag">志望度 {{ company.priority }}</span>
       <a v-if="link('url')" :href="link('url')" target="_blank" rel="noopener noreferrer" class="a-link">公司 HP ↗</a>
       <a v-if="link('recruitUrl')" :href="link('recruitUrl')" target="_blank" rel="noopener noreferrer" class="a-link">採用 HP ↗</a>
     </div>
 
-    <!-- 选考放最上面：点进公司多半是想看选考走到哪了 -->
+    <!-- 一眼要看的几项：AI 从备忘里整理出来填，没填的是「待确认」 -->
+    <dl v-if="core.length" class="panel core">
+      <div v-for="f in core" :key="f.key" class="core__row">
+        <dt>{{ f.label }}</dt>
+        <dd :class="{ missing: !f.value }">{{ f.value || '待确认' }}</dd>
+      </div>
+    </dl>
+
+    <!-- 选考：点进公司多半是想看选考走到哪了 -->
     <p class="section-label">这家公司的选考</p>
     <ul class="sels">
       <li v-for="s in sels" :key="s.id" class="card sel">
@@ -81,38 +139,72 @@ const link = (key) => company.value.fields?.[key]?.trim()
     <p class="section-label">我看中这家的点</p>
     <AppealCard :company="company" />
 
-    <template v-if="company.note?.trim()">
-      <p class="section-label">笔记</p>
-      <Fold class="panel" :text="company.note" />
-    </template>
+    <!-- 备忘：随手记，按阶段分组；现在这一关展开 -->
+    <p class="section-label">备忘</p>
+    <form class="panel add" @submit.prevent="addMemo">
+      <textarea v-model="draft" class="input" rows="2" placeholder="记一笔…（随便写，AI 会把要点整理进上面的表）" aria-label="新备忘" />
+      <div class="add__bar">
+        <select v-model="draftPhase" class="input add__phase" aria-label="记到哪一关">
+          <option value="">记到现在这一关（{{ memoPhases.find((p) => p.key === phase).title }}）</option>
+          <option v-for="p in memoPhases" :key="p.key" :value="p.key">{{ p.title }}</option>
+        </select>
+        <button type="submit" class="a-btn a-btn--solid" :disabled="!draft.trim() || saving">记下</button>
+      </div>
+    </form>
 
-    <p v-if="!sections.length && !events.length && !legacy.length && !company.images?.length && !company.note?.trim()" class="empty">
-      还没填。<button type="button" class="a-link" @click="go(`/c/${company.id}/edit`)">点这里补充</button>
-    </p>
-
-    <!-- 分块默认收起，标题后面写着有几项，想看哪块点开哪块 -->
-    <div v-if="sections.length || events.length || legacy.length || company.images?.length" class="secs">
-      <details v-for="s in sections" :key="s.key" class="sec">
+    <div class="secs">
+      <details v-for="g in groups" :key="`${g.key}-${phase}`" class="sec memo" :class="{ 'is-now': g.key === phase }" :open="g.key === phase || null">
         <summary>
-          {{ s.title }}
-          <span class="sec__meta">{{ s.filled < s.items.length ? `${s.filled}/${s.items.length} 项 · ${s.items.length - s.filled} 项待确认` : `${s.items.length} 项` }}</span>
+          <span>{{ g.title }}<small class="memo__hint">{{ g.hint }}</small></span>
+          <span class="sec__meta">{{ g.key === phase ? '现在 · ' : '' }}{{ g.count ? `${g.count} 条` : '还没有' }}</span>
         </summary>
+        <div class="sec__body memo__body">
+          <p v-if="!g.count" class="missing">还没有备忘</p>
+          <div v-for="m in g.items" :key="m.id" class="memo__item">
+            <span class="who" :class="`who--${m.by}`">{{ m.by === 'ai' ? 'AI' : '我' }}</span>
+            <div v-if="editing === m.id" class="memo__text">
+              <textarea v-model="editText" class="input" rows="3" aria-label="改备忘" />
+              <div class="add__bar">
+                <button type="button" class="a-btn" @click="editing = null">取消</button>
+                <button type="button" class="a-btn a-btn--solid" @click="saveEdit(m)">保存</button>
+              </div>
+            </div>
+            <button v-else type="button" class="memo__text memo__btn" title="点一下修改" @click="startEdit(m)">
+              <!-- eslint-disable-next-line vue/no-v-html -- markdown() 先整体转义再加标签 -->
+              <span class="md" v-html="markdown(m.text)" />
+              <small class="memo__date">{{ md(m.date) }}</small>
+            </button>
+          </div>
+          <div v-for="e in g.events" :key="e.id" class="memo__item">
+            <span class="who who--me">我</span>
+            <div class="memo__text">
+              {{ [e.type, e.who, e.notes].filter((x) => x?.trim()).join(' · ') }}
+              <small class="memo__date">{{ md(e.date) }}</small>
+            </div>
+          </div>
+          <div v-if="g.note" class="memo__item">
+            <span class="who who--ai">AI</span>
+            <Fold class="memo__text" :text="g.note" />
+          </div>
+        </div>
+      </details>
+
+      <details v-if="more.length" class="sec">
+        <summary>其他项目<span class="sec__meta">{{ more.length }} 项</span></summary>
         <dl class="kv sec__body">
-          <template v-for="f in s.items" :key="f.key">
+          <template v-for="f in more" :key="f.key">
             <dt>{{ f.label }}</dt>
-            <dd v-if="f.missing" class="missing">待确认</dd>
-            <dd v-else-if="f.long" class="md" v-html="markdown(f.value)" />
-            <dd v-else>{{ f.value }}</dd>
+            <dd>{{ f.value }}</dd>
           </template>
         </dl>
       </details>
 
-      <details v-if="events.length" class="sec">
-        <summary>说明会·OB 记录<span class="sec__meta">{{ events.length }} 条</span></summary>
+      <details v-if="mine.length" class="sec">
+        <summary>我的看法<span class="sec__meta">{{ mine.length }} 项</span></summary>
         <dl class="kv sec__body">
-          <template v-for="e in events" :key="e.id">
-            <dt>{{ e.date?.slice(5).replace('-', '/') }} {{ e.type }}</dt>
-            <dd>{{ [e.who, e.notes].filter((x) => x?.trim()).join(' · ') }}</dd>
+          <template v-for="f in mine" :key="f.key">
+            <dt>{{ f.label }}</dt>
+            <dd class="md" v-html="markdown(f.value)" />
           </template>
         </dl>
       </details>
@@ -132,11 +224,141 @@ const link = (key) => company.value.fields?.[key]?.trim()
         <div class="sec__body"><ImageList :model-value="company.images" /></div>
       </details>
     </div>
-
   </template>
 </template>
 
 <style scoped>
+.subline {
+  margin: -4px 0 6px;
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+/* 关键项目：手机一列，宽一点两列 */
+.core {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 20px;
+  margin: 12px 0 0;
+  padding: 6px 14px;
+  font-size: 14px;
+}
+
+@media (min-width: 560px) {
+  .core {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.core__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.core__row:last-child {
+  border-bottom: none;
+}
+
+@media (min-width: 560px) {
+  .core__row:nth-last-child(2):nth-child(odd) {
+    border-bottom: none;
+  }
+}
+
+.core__row dt {
+  flex-shrink: 0;
+  color: var(--c-muted);
+}
+
+.core__row dd {
+  margin: 0;
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.add {
+  display: grid;
+  gap: 8px;
+}
+
+.add__bar {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.add__phase {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.memo.is-now {
+  box-shadow: 0 0 0 2px var(--c-blue);
+}
+
+.memo__hint {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+.memo__body {
+  gap: 0;
+}
+
+.memo__item {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--c-line);
+  font-size: 14px;
+}
+
+.who {
+  flex-shrink: 0;
+  height: fit-content;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  background: var(--c-line);
+  color: var(--c-muted);
+}
+
+.who--me {
+  background: var(--c-blue-bg);
+  color: var(--c-blue);
+}
+
+.memo__text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.memo__btn {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.memo__date {
+  font-size: 11px;
+  color: var(--c-muted);
+}
+
 .missing {
   color: var(--c-muted);
 }

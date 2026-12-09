@@ -3,7 +3,7 @@
 // token 每个账户一个（见 adminData.js 的 getToken），和日历订阅的 token 分开（这个能写数据）；后台可以重新生成，旧地址立即失效
 // 读写的是 token 所属账户的数据（ctx.ns），碰不到别的账户
 // 只给几个小工具（查、加、改），没有删除，也不让 AI 整份覆盖数据；KV 格式和网页保存的一样
-import { companyFields, defaultFlow, kinds, priorities, stageStatuses } from '../src/admin/config.js'
+import { companyFields, defaultFlow, kinds, memoPhases, priorities, stageStatuses } from '../src/admin/config.js'
 import { readJobs, readMemos, writeJobs, writeMemos } from './adminData.js'
 
 // ---------- 和网页（src/admin/store.js）一样的小工具 ----------
@@ -138,7 +138,7 @@ const tools = [
     async run({ company }, { env, ns, origin }) {
       const { selections, companies } = await readJobs(env, ns)
       const c = findCompany(companies, company) ?? fail(`没找到「${company}」`)
-      return compact({ id: c.id, name: c.name, priority: c.priority, fields: compact(c.fields ?? {}), note: c.note, selections: selections.filter((s) => s.companyId === c.id).map((s) => viewSelection(s, fullStage, origin)) })
+      return compact({ id: c.id, name: c.name, priority: c.priority, fields: compact(c.fields ?? {}), memos: c.memos, note: c.note, selections: selections.filter((s) => s.companyId === c.id).map((s) => viewSelection(s, fullStage, origin)) })
     },
   },
   {
@@ -254,6 +254,32 @@ const tools = [
     },
   },
   {
+    name: 'add_company_memo',
+    title: '给公司记一条备忘',
+    description: `在公司页的「备忘」里记一条（会标成 AI 写的）。公司的说明、待遇细节、技术、印象等文字信息都记在这里，一条讲一件事、短一点。phase 是记到哪一关：${memoPhases.map((p) => `${p.key}=${p.title}（${p.hint}）`).join('、')}。表格（fields）只放关键的几项，记完备忘后把能确定的数字用 update_company 填进去。`,
+    annotations: { destructiveHint: false },
+    inputSchema: {
+      type: 'object',
+      required: ['company', 'text'],
+      properties: {
+        company: { type: 'string', description: '公司的 id 或名字' },
+        phase: { type: 'string', enum: memoPhases.map((p) => p.key), description: '记到哪一关，默认 explore' },
+        text: { type: 'string', description: '备忘正文，可以用 Markdown；末尾可以写一句出处，例：（12/9 説明会）' },
+      },
+    },
+    async run({ company, phase = 'explore', text }, { env, ns }) {
+      text = String(text ?? '').trim()
+      if (!text) fail('备忘是空的')
+      if (!memoPhases.some((p) => p.key === phase)) fail(`phase 只能是 ${memoPhases.map((p) => p.key).join(' / ')}`)
+      const jobs = await readJobs(env, ns)
+      const c = findCompany(jobs.companies, company) ?? fail(`没找到「${company}」，新公司先用 add_company`)
+      const memo = { id: uid(), phase, by: 'ai', date: today(), text }
+      c.memos = [...(c.memos ?? []), memo]
+      await writeJobs(env, ns, jobs.version + 1, jobs.selections, jobs.companies)
+      return { saved: true, company: { id: c.id, name: c.name }, memo }
+    },
+  },
+  {
     name: 'add_memo',
     title: '加一条备忘',
     description: '新增一条备忘（ES 的回答、常用自我介绍、想记下来的信息等）。正文可以用 Markdown。',
@@ -284,18 +310,18 @@ const RULES = `用户会贴邮件、募集要項、截图，或者随口说一�
 - 通过的通知：把通过的环节记成 status=done、passed=true；原文里有下一步的日期就一起记上。
 - 不合格（お祈り）：把那个环节记成 status=fail。
 - 用户说做完了、交了：把那个环节记成 status=done。
-- 说明会内容、企業研究等公司信息：update_company（见下面「更新已有公司」）。
+- 说明会内容、企業研究等公司信息：先 add_company_memo 记成备忘，再用 update_company 把关键项目填进表格（见下面「更新已有公司」）。
 更新已有公司：
-- 先调用 get_company 读出现有的 fields 和 note，原有内容一条都不要删。
-- fields：只填空着的项目；已有的项目只有拿到更准确的数字才改，并在括号里注明来源，例：「0〜2（説明会）」。
-- note 会整段替换：以现有 note 为底，把新信息合并进对应的段落，再传合并后的全文。和原内容矛盾的地方两种说法都留着，写进「要確認」。
-- note 要短：分几段（例：概要／職種／要確認），一行一条。不要转录 slide 或募集要項，不要贴出处链接。
-- 页面上别处已经有的不要在 note 里重复：选考流程记在选考的环节里；初任給、賞与、残業、休日等写进 fields。初任給含固定残業时，把明细写在字段里，例：「26.5（基本 22.0＋固定残業 26h 分 4.5）」。
+- 先调用 get_company 读出现有的 fields、memos 和 note，原有内容一条都不要删。
+- 公司页 = 一张关键项目小表 + 备忘。表格只放：course 应聘职种、startingPay 初任給、annualPay 年収、overtime 平均残業、holidays 年間休日、housing 住宅手当・寮、foreignNewGrad 留学生採用、location 勤務地、transfer 转勤、remote 远程；页头显示 industry、employees、founded。
+- 其他信息（賞与、昇給、外国籍社員、日本語、开发体制、技术栈、研修、印象…）写进备忘（add_company_memo），一条讲一件事、几行就好，按阶段选 phase。不要再往 note 里加内容。
+- fields：只填空着的项目；已有的项目只有拿到更准确的数字才改，并在括号里注明来源，例：「0〜2（説明会）」。和原内容矛盾时两种说法都写进备忘。
+- 备忘要短：一行一条。不要转录 slide 或募集要項，不要贴出处链接。选考流程记在选考的环节里，不写进备忘。初任給含固定残業时，把明细写在字段里，例：「26.5（基本 22.0＋固定残業 26h 分 4.5）」。
 - 知道设立年份就填 founded（只写年份，例：1994）。
 - course 写用户投递的職種・コース；还没投的话写和 IT 相关的職種。
 - startingPay、annualPay 只看修士；不含残業代还是含固定残業要写清楚。升职加薪写进 raise（例：昇給 年1回）。
-- 外国籍分两项，只写「あり」或「なし」：foreignNewGrad＝有没有招过留学生（外国籍）新卒，foreign＝现在有没有外国籍社员（中途也算）。人数等细节写进 note。
-- japanese 只写 不問／日常会話／ビジネス／N2／N1 之一；说法模糊的留空，原话写进 note。
+- 外国籍分两项，只写「あり」或「なし」：foreignNewGrad＝有没有招过留学生（外国籍）新卒，foreign＝现在有没有外国籍社员（中途也算）。人数等细节写进备忘。
+- japanese 只写 不問／日常会話／ビジネス／N2／N1 之一；说法模糊的留空，原话写进备忘。
 - annualPay 只写**新卒的年収**（例：1年目 450、2年目 520）。公司的「平均年収」不要写；没有新卒年収时留空（月收看初任給）。
 - 「我的看法」（whyCompany 志望动机、likes 喜欢的点、concerns 在意的点、questions 逆質問）和 appeal（我看中的点）是用户自己写的，**绝对不要写入或修改**。
 - 不知道的项目留空，不要写「不明」「不详」：页面会把空项显示成「待确认」，用户靠它知道还要问什么。
