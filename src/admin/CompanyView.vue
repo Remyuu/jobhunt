@@ -16,6 +16,23 @@ const company = computed(() => findCompany(props.id))
 const sels = computed(() => selectionsOf(props.id))
 // 点了哪条选考的哪个环节（弹出改状态的面板）
 const picked = ref(null)
+// MyPage：各选考里记的登录页和 ID，去重后放在 HP 链接旁边，ID 一键复制
+const mypages = computed(() => {
+  const seen = new Set()
+  return sels.value
+    .filter((x) => x.mypage || x.mypageId)
+    .map((x) => ({ url: /^https?:\/\//.test(x.mypage ?? '') ? x.mypage : '', id: x.mypageId?.trim() ?? '' }))
+    .filter((m) => {
+      const k = `${m.url}|${m.id}`
+      return !seen.has(k) && seen.add(k)
+    })
+})
+const copied = ref('')
+const copyId = async (id) => {
+  await navigator.clipboard.writeText(id)
+  copied.value = id
+  setTimeout(() => (copied.value = ''), 1500)
+}
 const hidden = computed(() => new Set(company.value.hidden ?? []))
 const val = (f) => company.value.fields?.[f.key]?.trim() ?? ''
 const fieldsOf = (key) => companySections.find((s) => s.key === key).fields.filter((f) => !hidden.value.has(f.key))
@@ -108,6 +125,10 @@ const link = (key) => company.value.fields?.[key]?.trim()
       <span v-if="company.priority" class="tag">志望度 {{ company.priority }}</span>
       <a v-if="link('url')" :href="link('url')" target="_blank" rel="noopener noreferrer" class="a-link">公司 HP ↗</a>
       <a v-if="link('recruitUrl')" :href="link('recruitUrl')" target="_blank" rel="noopener noreferrer" class="a-link">採用 HP ↗</a>
+      <template v-for="m in mypages" :key="`${m.url}|${m.id}`">
+        <a v-if="m.url" :href="m.url" target="_blank" rel="noopener noreferrer" class="a-link">MyPage ↗</a>
+        <button v-if="m.id" type="button" class="a-link copy-id" @click="copyId(m.id)">{{ copied === m.id ? '已复制' : `复制 ID ${m.id}` }}</button>
+      </template>
     </div>
 
     <!-- 一眼要看的几项：AI 从备忘里整理出来填，没填的是「待确认」 -->
@@ -228,6 +249,14 @@ const link = (key) => company.value.fields?.[key]?.trim()
 </template>
 
 <style scoped>
+.copy-id {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
 .note--gap {
   margin-top: 12px;
   padding-top: 12px;
