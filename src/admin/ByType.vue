@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { dateMeaning } from './config'
 import { go } from './router'
 import { agenda, commit, setStatus, state } from './store'
@@ -41,6 +41,31 @@ const whenText = (x) => {
 }
 const tone = (x) => (x.days == null ? '' : x.days < 0 ? 'past' : x.days <= 1 ? 'red' : x.days <= 3 ? 'orange' : '')
 
+// 点组标题收起 / 展开，记在本机
+const read = () => {
+  try {
+    return localStorage.getItem('admin.typeFold') ?? ''
+  } catch {
+    return ''
+  }
+}
+const closed = ref(new Set(read().split(',').filter(Boolean)))
+const toggle = (key) => {
+  const next = new Set(closed.value)
+  next.has(key) ? next.delete(key) : next.add(key)
+  closed.value = next
+  try {
+    localStorage.setItem('admin.typeFold', [...next].join(','))
+  } catch {
+    // 存不了就只在这次有效
+  }
+}
+// 收起时提示最近的一件
+const nextText = (g) => {
+  const x = g.list.find((y) => y.days != null && y.days >= 0) ?? g.list[0]
+  return x ? `最近：${x.company}${x.st.date ? ` · ${dateLabel(x.st.date)}` : ''}` : '没有'
+}
+
 const mark = (x) =>
   commit((list) => {
     setStatus(list.find((s) => s.id === x.sel.id).stages.find((y) => y.id === x.st.id), 'done')
@@ -49,7 +74,14 @@ const mark = (x) =>
 
 <template>
   <section v-for="g in groups" :key="g.key" class="group">
-    <h2 class="group__title">{{ g.title }} <span class="count">{{ g.list.length }}</span></h2>
+    <h2 class="group__title">
+      <button type="button" class="group__toggle" :aria-expanded="!closed.has(g.key)" @click="toggle(g.key)">
+        {{ g.title }} <span class="count">{{ g.list.length }}</span>
+        <span class="chev group__arrow" :class="{ 'is-closed': closed.has(g.key) }" aria-hidden="true">›</span>
+      </button>
+    </h2>
+    <p v-if="closed.has(g.key)" class="group__hint">{{ nextText(g) }}</p>
+    <template v-else>
     <p class="group__hint">{{ g.hint }}</p>
     <p v-if="!g.list.length" class="empty">没有 🎉</p>
     <ul v-else class="rows">
@@ -67,6 +99,7 @@ const mark = (x) =>
         </span>
       </li>
     </ul>
+    </template>
   </section>
 </template>
 
@@ -81,6 +114,22 @@ const mark = (x) =>
   font-size: 17px;
   font-weight: 700;
   color: var(--c-ink);
+}
+
+.group__toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.group__arrow {
+  margin-left: 8px;
 }
 
 .group__hint {

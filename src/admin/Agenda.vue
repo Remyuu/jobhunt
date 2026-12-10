@@ -186,6 +186,7 @@ const markAllMissed = (list) => {
 </script>
 
 <template>
+  <div class="topline">
   <p class="summary">
     <template v-if="urgent">
       <b class="urgent">3 天内有 {{ urgent }} 件事</b>（截止和要去的，含今天）
@@ -193,6 +194,11 @@ const markAllMissed = (list) => {
     <template v-else>3 天内没有要赶的事 🎉</template>
     <button v-if="pastCount" type="button" class="a-link summary__past" @click="jumpToPast">另有 {{ pastCount }} 件已过时间还没处理 ↓</button>
   </p>
+    <div class="seg">
+      <button type="button" :aria-pressed="view === 'date'" @click="setView('date')">按日期</button>
+      <button type="button" :aria-pressed="view === 'type'" @click="setView('type')">按类型</button>
+    </div>
+  </div>
 
   <TodayCard />
 
@@ -214,13 +220,6 @@ const markAllMissed = (list) => {
       还有 {{ changes.length - shownChanges.length }} 条 ▾
     </button>
   </section>
-
-  <div class="viewbar">
-    <div class="seg">
-      <button type="button" :aria-pressed="view === 'date'" @click="setView('date')">按日期</button>
-      <button type="button" :aria-pressed="view === 'type'" @click="setView('type')">按类型</button>
-    </div>
-  </div>
 
   <ByType v-if="view === 'type'" />
   <template v-else>
@@ -470,9 +469,22 @@ const markAllMissed = (list) => {
   margin-bottom: 18px;
 }
 
-.viewbar {
+/* 最上面一行：左边是 3 天内的件数，右边是按日期 / 按类型的切换 */
+.topline {
   display: flex;
-  margin-bottom: 12px;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.topline .summary {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.topline .seg {
+  flex-shrink: 0;
 }
 
 .stale {
