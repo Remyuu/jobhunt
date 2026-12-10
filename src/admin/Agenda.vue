@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onUnmounted, reactive, ref } from 'vue'
+import ByType from './ByType.vue'
 import EditDialog from './EditDialog.vue'
 import PassDialog from './PassDialog.vue'
 import StageSheet from './StageSheet.vue'
@@ -140,6 +141,16 @@ const split = (list, key) => {
 }
 const todoView = computed(() => split(todo.value, 'todo'))
 const goingView = computed(() => split(going.value, 'going'))
+// 按日期 / 按类型（ES・笔试・面试各一组）；记在本机
+const view = ref(read('admin.agendaView') === 'type' ? 'type' : 'date')
+const setView = (v) => {
+  view.value = v
+  try {
+    localStorage.setItem('admin.agendaView', v)
+  } catch {
+    // 存不了就只在这次有效
+  }
+}
 const nextText = (x) => (x ? `最近：${dateLabel(x.st.date)} ${x.company}` : '')
 
 // 点「另有 N 件已过时间」：展开两组的过期部分，滚到第一张灰色卡片
@@ -204,6 +215,15 @@ const markAllMissed = (list) => {
     </button>
   </section>
 
+  <div class="viewbar">
+    <div class="seg">
+      <button type="button" :aria-pressed="view === 'date'" @click="setView('date')">按日期</button>
+      <button type="button" :aria-pressed="view === 'type'" @click="setView('type')">按类型</button>
+    </div>
+  </div>
+
+  <ByType v-if="view === 'type'" />
+  <template v-else>
   <p v-if="!todo.length && !later.length && !undatedTodo.length && !going.length && !items.waiting.length && !unscheduled.length" class="state">
     现在没有要做的事。在「公司」里给选考的环节写上日期，就会出现在这里。
   </p>
@@ -401,7 +421,7 @@ const markAllMissed = (list) => {
       </li>
     </ul>
   </details>
-
+  </template>
 
   <p v-if="homeHint" class="hint" style="margin-top: 12px">
     📱 放到手机桌面：iPhone 用 Safari 打开 → 分享按钮 → 「添加到主屏幕」，以后一点就进来。
@@ -448,6 +468,11 @@ const markAllMissed = (list) => {
 
 .group {
   margin-bottom: 18px;
+}
+
+.viewbar {
+  display: flex;
+  margin-bottom: 12px;
 }
 
 .stale {
