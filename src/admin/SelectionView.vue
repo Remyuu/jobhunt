@@ -11,7 +11,7 @@ import StageSheet from './StageSheet.vue'
 import { companyFields, dateMeaning, fieldText, stageStatuses, statusLabel, summaryFields } from './config'
 import { markdown } from './markdown'
 import { go } from './router'
-import { commit, daysUntil, uid, dueLabel, dueTone, findCompany, findSelection, nextEvent, progress, progressLabel, setStatus, settleWaiting, stageDate, state, waitingSince, waitingStages } from './store'
+import { commit, daysUntil, uid, dueLabel, dueTone, findCompany, findSelection, nextEvent, progress, progressLabel, setStatus, settleWaiting, stageDate, stageTone, state, waitingSince, waitingStages } from './store'
 
 const props = defineProps({ id: { type: String, required: true } })
 
@@ -194,7 +194,8 @@ const saveStage = async () => {
         :key="st.id"
         :class="{
           'is-pass': st.status === 'done',
-          'is-current': current.state === 'active' && i === current.index,
+          'is-current': current.state === 'active' && i === current.index && stageTone(sel, i) === 'now',
+          'is-next': stageTone(sel, i) === 'next',
           'is-ended': current.state === 'ended' && i === current.index,
         }"
       >
@@ -420,6 +421,7 @@ const saveStage = async () => {
 
 .timeline li.is-pass::before { background: #2e9d55; }
 .timeline li.is-current::before { background: #3b78e7; box-shadow: 0 0 0 3px #d4e3fb; }
+.timeline li.is-next::before { background: var(--c-white); box-shadow: inset 0 0 0 2px #a8a39d; }
 .timeline li.is-ended::before { background: #d94848; }
 
 .timeline__row {
@@ -441,7 +443,8 @@ const saveStage = async () => {
   cursor: pointer;
 }
 
-.is-current .timeline__name {
+.is-current .timeline__name,
+.is-next .timeline__name {
   font-weight: 600;
 }
 

@@ -88,6 +88,8 @@ defineEmits(['pick', 'add'])
 .cell--now .dot { background: #3b78e7; box-shadow: 0 0 0 3px #d4e3fb; }
 .cell--now .cell__name { font-weight: 600; }
 .cell--now .cell__date { color: var(--c-blue); }
+.cell--next .dot { background: var(--c-white); box-shadow: inset 0 0 0 2px #a8a39d; }
+.cell--next .cell__name { font-weight: 600; }
 .cell--out .dot { background: #d94848; }
 .cell--out .cell__date { color: var(--c-red); }
 .cell--quit .dot { background: #8a857f; }

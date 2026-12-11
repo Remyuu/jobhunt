@@ -254,7 +254,9 @@ export function stageTone(sel, i) {
   if (st.status === 'fail') return 'out'
   if (st.status === 'decline' || st.status === 'missed') return 'quit'
   if (st.status === 'done') return waitingStages(sel).includes(st) ? 'wait' : 'pass'
-  if (p.state === 'active' && i === p.index) return 'now'
-  return st.status === 'booked' ? 'now' : ''
+  // 蓝色只给已经排上的（已预约 / 有日期）；轮到了但还没开始的用空心圈，免得以为已经走到这一步
+  if (st.status === 'booked' || (p.state === 'active' && i === p.index && st.date)) return 'now'
+  if (p.state === 'active' && i === p.index) return 'next'
+  return ''
 }
-export const toneLabel = { pass: '通过', wait: '等结果', now: '下一步', out: 'out', quit: '辞退/错过', '': '还没到' }
+export const toneLabel = { pass: '通过', wait: '等结果', now: '已安排', next: '下一步（还没开始）', out: 'out', quit: '辞退/错过', '': '还没到' }

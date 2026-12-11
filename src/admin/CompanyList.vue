@@ -374,6 +374,7 @@ const fieldOf = (c, key) => {
 .dots__dot--pass { background: #2e9d55; }
 .dots__dot--wait { background: #e8a317; }
 .dots__dot--now { background: #3b78e7; box-shadow: 0 0 0 2px #d4e3fb; }
+.dots__dot--next { background: var(--c-white); box-shadow: inset 0 0 0 1.5px #a8a39d; }
 .dots__dot--out { background: #d94848; }
 .dots__dot--quit { background: #8a857f; }
 
