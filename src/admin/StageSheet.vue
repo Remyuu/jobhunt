@@ -2,6 +2,7 @@
 // 点环节格子弹出的面板：一下改状态、日期 + 写两句记录；形式、地点、准备这些去「更多」里写
 // 最上面是「参加信息」：参加链接（Zoom / Teams / Meet…）一键打开；邮件要点按 类型 / 内容 / 服装 / 带的东西 / 链接 / 其他 分开放；时间过了就收起来
 import { computed, ref, watch } from 'vue'
+import DateKind from './DateKind.vue'
 import EditDialog from './EditDialog.vue'
 import MemoField from './MemoField.vue'
 import { dateMeaning, hasResult } from './config'
@@ -63,7 +64,12 @@ const pick = ref('todo')
 const memo = ref('')
 const date = ref('')
 const time = ref('')
-const snapshot = () => [pick.value, memo.value, date.value, time.value].join('\u0000')
+const dateKind = ref('')
+const snapshot = () => [pick.value, memo.value, date.value, time.value, dateKind.value].join('\u0000')
+// 按现在选的状态和手动标的截止 / 举办，这个日期是什么意思
+const meaning = computed(() =>
+  stage.value ? dateMeaning({ ...stage.value, status: pick.value === 'booked' ? 'booked' : 'todo', dateKind: dateKind.value }) : 'deadline',
+)
 let from = ''
 watch(
   stage,
@@ -73,6 +79,7 @@ watch(
     memo.value = st.memo ?? ''
     date.value = st.date ?? ''
     time.value = st.time ?? ''
+    dateKind.value = st.dateKind ?? ''
     from = snapshot()
   },
   { immediate: true },
@@ -112,6 +119,7 @@ const save = async () => {
     const t = date.value ? time.value : ''
     if (date.value !== (st.date ?? '')) st.date = date.value
     if (t !== (st.time ?? '')) st.time = t
+    if (dateKind.value) st.dateKind = dateKind.value
   })
   if (!ok) return
   reset()
@@ -166,7 +174,7 @@ const more = () => {
       <!-- 已预约的一定要写参加的日期和时间 -->
       <div class="field-row">
         <label class="field">
-          <span>{{ pick === 'booked' ? '参加日期 *' : '日期（截止日 / 举办日）' }}</span>
+          <DateKind :meaning="meaning" :booked="pick === 'booked'" @set="(k) => (dateKind = k)" />
           <input v-model="date" type="date" :required="pick === 'booked'" />
         </label>
         <label class="field field--narrow">

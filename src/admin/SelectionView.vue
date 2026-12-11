@@ -8,6 +8,7 @@ import MemoField from './MemoField.vue'
 import More from './More.vue'
 import StageGrid from './StageGrid.vue'
 import StageSheet from './StageSheet.vue'
+import DateKind from './DateKind.vue'
 import { companyFields, dateMeaning, fieldText, stageStatuses, statusLabel, summaryFields } from './config'
 import { markdown } from './markdown'
 import { go } from './router'
@@ -254,7 +255,7 @@ const saveStage = async () => {
       <template v-if="editing">
         <div class="field-row">
           <label class="field">
-            <span>{{ editing.status === 'booked' ? '参加日期 *' : '日期（截止日 / 举办日）' }}</span>
+            <DateKind :meaning="dateMeaning(editing)" :booked="editing.status === 'booked'" @set="(k) => (editing.dateKind = k)" />
             <input v-model="editing.date" type="date" :required="editing.status === 'booked'" />
           </label>
           <label class="field field--narrow">

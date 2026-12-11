@@ -23,7 +23,7 @@ export const isEventLike = (st) => EVENT_LIKE.test(st.name) && !DEADLINE_LIKE.te
 const RESULT_LIKE = /結果|通知|合否|発表/
 // 日子已经定好、到时候去就行的（インターン参加、選考会 参加…），不用再约
 const FIXED_EVENT = /参加(?!前)|当日/
-export const dateMeaning = (st) =>
+const guessMeaning = (st) =>
   RESULT_LIKE.test(st.name)
     ? 'result'
     : st.status === 'booked' || (FIXED_EVENT.test(st.name) && !DEADLINE_LIKE.test(st.name))
@@ -31,6 +31,15 @@ export const dateMeaning = (st) =>
       : DEADLINE_LIKE.test(st.name) || /AI\s*面接|録画|動画/.test(st.name)
         ? 'deadline'
         : 'unbooked'
+// 按名字猜不准的时候，环节上可以手动标 dateKind：'deadline' 截止 / 'event' 举办（那天去参加）
+// 标了截止的活动类（说明会…）= 预约截止；已预约的一律是参加的日子
+export const dateMeaning = (st) => {
+  if (st.status === 'booked' || !st.dateKind) return guessMeaning(st)
+  if (st.dateKind === 'event') return 'event'
+  const g = guessMeaning(st)
+  return g === 'event' || g === 'result' ? 'deadline' : g
+}
+export const dateLabel = { deadline: '截止日期', unbooked: '预约截止日', event: '举办日期', result: '出结果的日子' }
 
 // 做完以后要不要等结果：有合否的（面接、テスト、ES…）要等；说明会之类做完就完了
 const HAS_RESULT = /ES|エントリーシート|応募|面接|面談|GD|グループ|テスト|SPI|検査|玉手箱|TG-WEB|GAB|審査|選考|課題/i
