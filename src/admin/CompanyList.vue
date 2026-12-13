@@ -1,10 +1,11 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { companyFields, fieldText, priorities } from './config'
+import { priorities } from './config'
+import { companyProfile, metricKeys } from './companyFacts'
 import { compareStages } from './schedule'
 import OutStamp from './OutStamp.vue'
 import { go } from './router'
-import { OFFER, companies, daysUntil, dueLabel, dueTone, filledCount, nextEvent, progress, progressLabel, selStatus, selections, selectionsOf, shortName, stageTone, state, waitingStages } from './store'
+import { OFFER, companies, daysUntil, dueLabel, dueTone, filledCount, nextEvent, progress, progressLabel, selStatus, selections, selectionsOf, shortName, stageTone, state, today, waitingStages } from './store'
 
 // 「公司」页：一家公司一张卡，按走到哪一步分列（看板），也可以切成表格
 // 阶段是从选考的环节自动算出来的，不用手动拖：环节点了完成，卡片就自己往右走
@@ -98,6 +99,24 @@ const clearFilters = () => {
   filter.value = ''
 }
 
+const sort = ref(null)
+const sortLabels = { startingPay: '月薪', annualPay: '年薪', employees: '员工规模', founded: '成立年限' }
+const changeSort = (key) => {
+  if (sort.value?.key !== key) sort.value = { key, direction: 'descending' }
+  else if (sort.value.direction === 'descending') sort.value.direction = 'ascending'
+  else sort.value = null
+}
+const tableRows = computed(() => {
+  if (!sort.value) return list.value
+  const { key, direction } = sort.value
+  const factor = direction === 'ascending' ? 1 : -1
+  return [...list.value].sort((a, b) => {
+    const x = a.facts[key]?.sort
+    const y = b.facts[key]?.sort
+    if (x == null || y == null) return Number(x == null) - Number(y == null)
+    return (x - y) * factor
+  })
+})
 // 日文输入法的全角英数、半角片假名和不同大小写都能搜到。
 const normalized = (text) => text.normalize('NFKC').toLowerCase().trim()
 const allCompanies = computed(() =>
@@ -110,9 +129,11 @@ const allCompanies = computed(() =>
       const phase = lead?.phase ?? (sels.length ? 'ended' : 'explore')
       const soon = sels.map(nextEvent).filter(Boolean).sort(compareStages)[0]
       const kinds = [...new Set(liveRows.map((r) => r.s.kind))]
-      const terms = normalized([c.name, c.fields?.industry, c.fields?.course, ...sels.map((s) => s.course)].filter(Boolean).join(' '))
+      const facts = companyProfile(c, sels, today())
+      const highlights = metricKeys.map((key) => facts[key]).filter((f) => f?.value)
+      const terms = normalized([c.name, industry(c), c.fields?.course, facts.location?.value, ...sels.map((s) => s.course)].filter(Boolean).join(' '))
       return {
-        c, sels, rows, phase, soon, kinds, terms, lead: lead?.s, filled: filledCount(c),
+        c, sels, rows, phase, soon, kinds, terms, facts, highlights, lead: lead?.s, filled: filledCount(c),
         over: phase === 'ended', past: !!soon && daysUntil(soon.date) < 0,
       }
     })
@@ -136,12 +157,8 @@ const stampOf = (sels) => {
   const st = sels.map(progress).filter((p) => p.state === 'ended').map((p) => p.current.status)
   return st.includes('fail') ? 'OUT～' : st.includes('decline') ? '辞退' : st.includes('missed') ? '错过' : ''
 }
-const industry = (c) => c.fields?.industry?.trim()
-const fieldOf = (c, key) => {
-  const f = companyFields.find((x) => x.key === key)
-  const v = c.fields?.[key]?.trim()
-  return f && v ? fieldText(f, v) : ''
-}
+const industry = (c) => !c.hidden?.includes('industry') && c.fields?.industry?.trim()
+const factTitle = (f) => [f.label, f.value, f.scope, f.automatic ? '自动提取' : ''].filter(Boolean).join(' · ')
 </script>
 
 <template>
@@ -155,7 +172,7 @@ const fieldOf = (c, key) => {
     </div>
   </div>
   <div class="searchbar">
-    <input v-if="companies.length" v-model="q" aria-label="搜公司、行业、职种" class="input search" type="search" placeholder="搜公司、行业、职种" />
+    <input v-if="companies.length" v-model="q" aria-label="搜公司、行业、职种、地点" class="input search" type="search" placeholder="搜公司、行业、职种、地点" />
     <button type="button" class="a-link" title="导出所有公司、选考环节和备忘，不含图片" :disabled="exporting" @click="download">{{ exporting ? '导出中…' : '导出 Excel' }}</button>
   </div>
 
@@ -198,7 +215,7 @@ const fieldOf = (c, key) => {
         <p v-if="col.hint" class="col__hint">{{ col.hint }}</p>
         <p v-if="!col.items.length && !isFolded(col.key)" class="col__empty">—</p>
         <ul v-if="!isFolded(col.key)" class="col__list">
-          <li v-for="{ c, sels, soon, past, lead: s, kinds } in col.items" :key="c.id">
+          <li v-for="{ c, sels, soon, past, lead: s, kinds, highlights } in col.items" :key="c.id">
             <article tabindex="0" role="link" @keydown.enter="go(`/c/${c.id}`)" class="card" :class="{ 'card--past': past }" @click="go(`/c/${c.id}`)">
               <div class="card__row">
                 <span class="card__name" :title="c.name">{{ shortName(c.name) }}</span>
@@ -208,6 +225,12 @@ const fieldOf = (c, key) => {
                 <span v-for="k in kinds" :key="k" class="tag" :class="`tag--${k}`">{{ k }}</span>
                 <span v-if="industry(c)" class="card__sub card__industry">{{ industry(c) }}</span>
               </p>
+              <dl v-if="highlights.length" class="highlights">
+                <div v-for="f in highlights" :key="f.key" :title="factTitle(f)">
+                  <dt>{{ f.label }}<span v-if="f.automatic" class="inferred">✦</span></dt>
+                  <dd>{{ f.text }}<small v-if="f.scope === '集团'"> 集团</small></dd>
+                </div>
+              </dl>
               <p v-if="s?.stages?.length" class="dots" :title="s.stages.map((st) => st.name).join(' → ')">
                 <span v-for="(st, i) in s.stages" :key="st.id" class="dots__dot" :class="`dots__dot--${stageTone(s, i)}`" />
               </p>
@@ -240,28 +263,45 @@ const fieldOf = (c, key) => {
     </details>
   </template>
 
-  <div v-else-if="list.length" class="table-wrap">
+  <template v-else-if="list.length">
+  <p class="table-hint">点击表头排序，区间按下限比较 · ✦ 自动提取，可在详情查看原文</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="公司信息对比">
     <table class="table">
       <thead>
         <tr>
           <th>公司</th>
+          <th v-for="key in metricKeys" :key="key" :aria-sort="sort?.key === key ? sort.direction : 'none'">
+            <button class="sort" type="button" @click="changeSort(key)">
+              {{ sortLabels[key] }}
+              <span aria-hidden="true">{{ sort?.key !== key ? '↕' : sort.direction === 'descending' ? '↓' : '↑' }}</span>
+            </button>
+          </th>
+          <th>工作地点</th>
           <th>下一步</th>
           <th>选考</th>
-          <th>初任給</th>
-          <th>勤務地</th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="{ c, filled, sels, soon, over } in list" :key="c.id" :class="{ 'card--dim': over }" @click="go(`/c/${c.id}`)">
+        <tr v-for="{ c, filled, sels, soon, over, facts, highlights } in tableRows" :key="c.id" :class="{ 'card--dim': over }" @click="go(`/c/${c.id}`)">
           <td class="table__company">
             <button type="button" class="table__link" :title="c.name" @click.stop="go(`/c/${c.id}`)">{{ shortName(c.name) }}</button>
             <OutStamp v-if="over && stampOf(sels)" class="table__stamp" :label="stampOf(sels)" small />
             <span class="card__sub">
               <span v-if="c.priority" class="tag">{{ c.priority }}</span>
               {{ industry(c) || '' }}
-              <span v-if="!industry(c) && !c.note?.trim() && !filled" class="blank">还没填</span>
+              <span v-if="!industry(c) && !c.note?.trim() && !filled && !highlights.length" class="blank">还没填</span>
             </span>
           </td>
+          <td v-for="key in metricKeys" :key="key" class="table__fact">
+            <template v-if="facts[key]?.value">
+              <b :title="factTitle(facts[key])">{{ facts[key].text }}</b>
+              <span v-if="facts[key].automatic" class="inferred" aria-label="自动提取">✦</span>
+              <small v-if="facts[key].scope && key !== 'founded'">{{ facts[key].scope }}</small>
+              <small v-else-if="facts[key].sub">{{ facts[key].sub }}</small>
+            </template>
+            <span v-else>{{ facts[key]?.conflict ? '待核对' : '—' }}</span>
+          </td>
+          <td class="table__loc"><span class="table__line">{{ facts.location?.value || '—' }}</span></td>
           <td class="table__soon">
             <span v-if="soon" class="table__line">
               <span class="due" :class="`due--${dueTone(daysUntil(soon.date))}`">{{ dueLabel(daysUntil(soon.date)) }}</span>
@@ -275,15 +315,52 @@ const fieldOf = (c, key) => {
             </span>
             <span v-if="!sels.length" class="card__sub">—</span>
           </td>
-          <td>{{ fieldOf(c, 'startingPay') || '—' }}</td>
-          <td class="table__loc"><span class="table__line">{{ fieldOf(c, 'location') || '—' }}</span></td>
         </tr>
       </tbody>
     </table>
   </div>
+  </template>
 </template>
 
 <style scoped>
+.highlights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 8px;
+  margin: 5px 0;
+  padding: 8px 0;
+  border-block: 1px solid var(--c-line);
+  font-variant-numeric: tabular-nums;
+}
+.highlights dt, .table-hint, .table__fact small {
+  font-size: 11px;
+  color: var(--c-muted);
+}
+.highlights dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  color: #174f44;
+}
+.inferred { color: #126251; font-size: 11px; margin-left: 3px; }
+.table-hint { margin-bottom: 8px; font-size: 12px; }
+.table th { cursor: default; background: #f2f5f2; }
+.table th:first-child, .table__company { position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 var(--c-line); }
+.table__company { background: var(--c-white); max-width: min(11em, 34vw); }
+.table__link, .table__fact small {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.table__fact { font-variant-numeric: tabular-nums; }
+.table__fact small { max-width: 10em; }
+.sort { padding: 4px 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.sort span { padding-left: 3px; }
+th[aria-sort]:not([aria-sort="none"]) { color: #126251; background: #e4efe9; }
 /* 状态胶囊：一行，点一下只看这一类（和「本選考 / インターン」那种点选一样） */
 .tiles {
   display: flex;
@@ -569,9 +646,6 @@ const fieldOf = (c, key) => {
   cursor: pointer;
 }
 
-.table__company {
-  position: relative;
-}
 
 .table__stamp {
   position: absolute;

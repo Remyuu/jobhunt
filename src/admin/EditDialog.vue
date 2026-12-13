@@ -5,6 +5,8 @@ import { state } from './store'
 const props = defineProps({
   open: { type: Boolean, default: false },
   title: { type: String, default: '' },
+  canSave: { type: Boolean, default: true },
+  saveLabel: { type: String, default: '保存' },
   canDelete: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
 })
@@ -49,7 +51,7 @@ const onClick = (e) => {
 
       <footer class="sheet__foot">
         <button v-if="canDelete" type="button" class="sheet__delete" :disabled="busy" @click="emit('delete')">删除</button>
-        <button type="submit" class="btn btn--solid sheet__save" :disabled="busy">{{ busy ? '保存中…' : '保存' }}</button>
+        <button type="submit" class="btn btn--solid sheet__save" :disabled="busy || !canSave">{{ busy ? '保存中…' : saveLabel }}</button>
       </footer>
     </form>
   </dialog>

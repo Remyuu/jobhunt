@@ -1,5 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
+import CompanyFacts from './CompanyFacts.vue'
+import { companyProfile } from './companyFacts'
 import EyeIcon from './EyeIcon.vue'
 import ImageList from './ImageList.vue'
 import More from './More.vue'
@@ -22,6 +24,17 @@ for (const e of form.value.events) {
   delete e.who
 }
 const release = useLeaveGuard(form)
+const facts = computed(() => companyProfile(form.value, selectionsOf(props.id), today()))
+const confirmation = ref('')
+function fillFacts(values) {
+  let count = 0
+  for (const [key, value] of Object.entries(values)) {
+    if (form.value.fields[key]?.trim() || isHidden(key)) continue
+    form.value.fields[key] = value
+    count++
+  }
+  confirmation.value = count ? `已填入 ${count} 项，保存后生效。` : '已保留原有内容。'
+}
 
 // 小眼睛：这家公司不需要的项目收起来，查看页也不显示（内容不会删）
 const isHidden = (key) => form.value.hidden.includes(key)
@@ -53,10 +66,17 @@ const legacy = computed(() => Object.keys(form.value.fields).filter((k) => !comp
 const addEvent = () => form.value.events.push({ id: uid(), date: today(), type: eventTypes[0], notes: '' })
 const removeEvent = (i) => form.value.events.splice(i, 1)
 
-// 「更多」里已经填了几项：笔记算一项，企業分析每个有内容的项目各算一项，再加记录和图片
+function unitHint(f) {
+  const text = (form.value.fields[f.key] ?? '').normalize('NFKC').trim()
+  if (!f.unit || !/^[\d.,〜~\-\s]*$/.test(text)) return ''
+  if (f.key === 'founded' && /\D/.test(text)) return ''
+  if (f.key === 'startingPay' && Number(text.replaceAll(',', '')) >= 10000) return '円'
+  return f.unit
+}
+
+// 企業分析每个有内容的项目各算一项，再加记录和图片
 const moreFilled = computed(
   () =>
-    (form.value.note?.trim() ? 1 : 0) +
     Object.values(form.value.fields ?? {}).filter((v) => String(v ?? '').trim()).length +
     (form.value.events?.length ?? 0) +
     (form.value.images?.length ?? 0),
@@ -129,18 +149,19 @@ const remove = async () => {
       </div>
     </div>
 
-    <!-- 常用的只有名字和志望度；其余收在「更多」里（填过的会自动展开） -->
-    <More label="笔记、企業分析、说明会记录、图片" :filled="moreFilled">
     <label class="field">
-      <span>自由笔记（Markdown，可以整篇粘贴：会社について、待遇、技術…）</span>
-      <textarea v-model="form.note" rows="6" />
+      <span>公司资料 / 自由笔记</span>
+      <textarea v-model="form.note" rows="5" placeholder="粘贴公司简介、募集要項或说明会文字，即可自动提取。支持 Markdown。" />
     </label>
-
+    <CompanyFacts :facts="facts" editable @fill="fillFacts" />
+    <p v-if="confirmation" class="hint" role="status">{{ confirmation }}</p>
+    <p class="hint">带 ✦ 的数据随资料更新。需要固定数值时可填入空项，或在下方手动填写。</p>
+    <More label="手动填写、说明会记录、图片" :filled="moreFilled">
     <p class="hint hint--icon">
       <EyeIcon />点项目右边的眼睛，可以把这家公司用不上的项目隐藏；隐藏的项目还留在原位，再点一下就能打开（填过的内容不会删）
     </p>
 
-    <details v-for="s in sections" :key="s.key" class="sec">
+    <details v-for="s in sections" :key="s.key" class="sec" :open="s.key === 'core' || s.key === 'basic'">
       <summary>
         {{ s.title }}
         <span class="sec__meta">
@@ -173,10 +194,10 @@ const remove = async () => {
               v-model="form.fields[f.key]"
               class="input"
               :type="f.url ? 'url' : 'text'"
-              :inputmode="f.url ? 'url' : f.unit ? 'decimal' : null"
+              :inputmode="f.url ? 'url' : f.unit && f.key !== 'founded' ? 'decimal' : null"
               :placeholder="f.url ? 'https://' : f.example ? `例：${f.example}` : null"
             />
-            <span v-if="f.unit && /^[\d.,〜~\-\s]*$/.test(form.fields[f.key] ?? '')" class="frow__unit">{{ f.unit }}</span>
+            <span v-if="unitHint(f)" class="frow__unit">{{ unitHint(f) }}</span>
           </span>
           <button
             type="button"
@@ -319,6 +340,8 @@ const remove = async () => {
   cursor: pointer;
 }
 
+.form { grid-template-columns: minmax(0, 1fr); }
+.form :deep(.more__body) { grid-template-columns: minmax(0, 1fr); }
 /* 手机：日期和类型一行，记录占下一行 */
 @media (max-width: 600px) {
   .ev {

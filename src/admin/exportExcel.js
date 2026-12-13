@@ -1,7 +1,8 @@
 // 导出 Excel。保留原来的两张汇总表，另列各环节和两种备忘，不导出图片。
 // xlsx 本质是 zip 里放几份 XML，这里用不压缩的 zip（store）拼出来
 import { companyFields, dateLabel, dateMeaning, legacyLabels, memoPhases, statusLabel } from './config.js'
-import { companyName, findCompany, nextEvent, progressLabel, state, today } from './store.js'
+import { companyProfile } from './companyFacts.js'
+import { companyName, findCompany, nextEvent, progressLabel, selectionsOf, state, today } from './store.js'
 
 const esc = (v) =>
   String(v ?? '')
@@ -148,13 +149,23 @@ function companyRows() {
   for (const c of state.snap.companies) {
     for (const key of Object.keys(c.fields ?? {})) if (!keys.has(key) && c.fields[key]) extra.add(key)
   }
-  const head = ['公司名', '志望度', '笔记', ...companyFields.map((f) => f.label), '说明会·OB 访问记录', ...[...extra].map((k) => legacyLabels[k] || k)]
-  const rows = state.snap.companies.map((c) => [
-    c.name, c.priority, c.note,
-    ...companyFields.map((f) => c.fields?.[f.key]),
-    (c.events ?? []).map((e) => `[${e.date} ${e.type}${e.who ? ` ${e.who}` : ''}] ${e.notes}`).join('\n'),
-    ...[...extra].map((k) => c.fields?.[k]),
-  ])
+  const head = [
+    '公司名', '志望度', '笔记', ...companyFields.map((f) => f.label), '说明会·OB 访问记录',
+    ...[...extra].map((k) => legacyLabels[k] || k), `成立年限（截至 ${today()}）`, '自动提取（待核对）',
+  ]
+  const rows = state.snap.companies.map((c) => {
+    const facts = companyProfile(c, selectionsOf(c.id), today())
+    const automatic = Object.values(facts).filter((f) => f.automatic || f.conflict)
+    return [
+      c.name, c.priority, c.note,
+      ...companyFields.map((f) => c.fields?.[f.key]),
+      (c.events ?? []).map((e) => `[${e.date} ${e.type}${e.who ? ` ${e.who}` : ''}] ${e.notes}`).join('\n'),
+      ...[...extra].map((k) => c.fields?.[k]),
+      facts.founded?.scope === '创办' ? '' : facts.founded?.text,
+      automatic.map((f) => f.conflict ? f.label + '（多条数据待核对）' :
+        [f.label, f.value, f.scope, f.key === 'startingPay' && f.sub].filter(Boolean).join(' ')).join('\n'),
+    ]
+  })
   return [head, ...rows]
 }
 

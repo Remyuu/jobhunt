@@ -1,5 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue'
+import CompanyFacts from './CompanyFacts.vue'
+import EditDialog from './EditDialog.vue'
+import { companyProfile } from './companyFacts'
 import AppealCard from './AppealCard.vue'
 import Fold from './Fold.vue'
 import ImageList from './ImageList.vue'
@@ -9,12 +12,30 @@ import { companyFields, companySections, fieldText, hiddenLegacy, legacyLabels, 
 import { markdown } from './markdown'
 import { webLink } from './links'
 import { go } from './router'
-import { commit, findCompany, nextEvent, OFFER, originalIndex, progressLabel, selectionsOf, shortDate, today, uid } from './store'
+import { commit, findCompany, nextEvent, OFFER, originalIndex, progressLabel, selectionsOf, shortDate, state, today, uid } from './store'
 
 const props = defineProps({ id: { type: String, required: true } })
 
 const company = computed(() => findCompany(props.id))
 const sels = computed(() => selectionsOf(props.id))
+const facts = computed(() => companyProfile(company.value, sels.value, today()))
+const pasting = ref(false)
+const material = ref('')
+const preview = computed(() => Object.values(companyProfile({ note: material.value, hidden: company.value.hidden }, [], today()))
+  .filter((f) => f.value || f.conflict))
+const closeMaterial = () => {
+  if (material.value.trim() && !confirm('还没保存，放弃这段资料？')) return
+  material.value = ''
+  pasting.value = false
+}
+async function saveMaterial() {
+  const text = material.value.trim()
+  if (!text || state.busy) return
+  if (await appendMemo(text, 'explore')) {
+    material.value = ''
+    pasting.value = false
+  }
+}
 // 点了哪条选考的哪个环节（弹出改状态的面板）
 const picked = ref(null)
 // MyPage：各选考里记的登录页和 ID，去重后放在 HP 链接旁边，ID 一键复制
@@ -38,13 +59,14 @@ const hidden = computed(() => new Set(company.value.hidden ?? []))
 const val = (f) => company.value.fields?.[f.key]?.trim() ?? ''
 const fieldsOf = (key) => companySections.find((s) => s.key === key).fields.filter((f) => !hidden.value.has(f.key))
 
-// 最上面的小表：只放关键几项，没填的显示「待确认」
-const core = computed(() => fieldsOf('core').map((f) => ({ ...f, value: val(f) && fieldText(f, val(f)) })))
-// 公司名下面一行：行业 · 员工数 · 设立
-const subline = computed(() => fieldsOf('basic').filter((f) => ['industry', 'employees', 'founded'].includes(f.key) && val(f)).map((f) => (f.key === 'founded' ? `${val(f).replace(/年$/, '')} 年设立` : val(f))).join(' · '))
+// 重点数据上移到概览。其余条件保留缺项，方便在说明会时补问。
+const core = computed(() => fieldsOf('core')
+  .filter((f) => !facts.value[f.key] || (!facts.value[f.key].value && !facts.value[f.key].conflict && !['startingPay', 'annualPay'].includes(f.key)))
+  .map((f) => ({ ...f, value: val(f) && fieldText(f, val(f)) })))
+const industry = computed(() => !hidden.value.has('industry') && company.value.fields?.industry?.trim())
 // 其他项目、「我的看法」：只显示填了的
 const filledOf = (key) => fieldsOf(key).filter((f) => val(f)).map((f) => ({ ...f, value: fieldText(f, val(f)) }))
-const more = computed(() => filledOf('more'))
+const more = computed(() => filledOf('more').filter((f) => !facts.value[f.key]))
 const mine = computed(() => filledOf('me'))
 
 // 现在走到哪一关：最终面接/内定走到了 → 内定前；投了的选考有做完的环节 → ES・面试；否则 → 说明会・了解
@@ -73,15 +95,18 @@ const groups = computed(() => {
 const draft = ref('')
 const draftPhase = ref('')
 const saving = ref(false)
+function appendMemo(text, phase) {
+  const memo = { id: uid(), phase, by: 'me', date: today(), text }
+  return commit((_, list) => {
+    const c = list.find((x) => x.id === props.id)
+    c.memos = [...(c.memos ?? []), memo]
+  })
+}
 const addMemo = async () => {
   const text = draft.value.trim()
   if (!text || saving.value) return
   saving.value = true
-  const memo = { id: uid(), phase: draftPhase.value || phase.value, by: 'me', date: today(), text }
-  const ok = await commit((_, list) => {
-    const c = list.find((x) => x.id === props.id)
-    c.memos = [...(c.memos ?? []), memo]
-  })
+  const ok = await appendMemo(text, draftPhase.value || phase.value)
   saving.value = false
   if (ok) draft.value = ''
 }
@@ -111,21 +136,30 @@ const legacy = computed(() =>
     .filter(([k, v]) => v?.trim() && !companyFields.some((f) => f.key === k) && !hiddenLegacy.includes(k))
     .map(([k, v]) => ({ key: k, label: legacyLabels[k] ?? k, value: v.trim() })),
 )
-const link = (key) => webLink(company.value.fields?.[key])
+const link = (key) => !hidden.value.has(key) && webLink(company.value.fields?.[key])
 </script>
 
 <template>
   <p v-if="!company" class="state">找不到这家公司（可能已经删掉了）</p>
   <template v-else>
-    <div class="detail-bar">
-      <span />
-      <button type="button" class="a-btn" @click="go(`/c/${company.id}/edit`)">✎ 编辑</button>
-    </div>
-
-    <h2 class="detail-title">{{ company.name }}</h2>
-    <p v-if="subline" class="subline">{{ subline }}</p>
-    <div class="detail-tags">
-      <span v-if="company.priority" class="tag">志望度 {{ company.priority }}</span>
+    <header class="company-head">
+      <div>
+        <h2 class="detail-title">{{ company.name }}</h2>
+        <div v-if="industry || company.priority" class="identity">
+          <span v-if="industry">{{ industry }}</span>
+          <span v-if="company.priority" class="tag">{{ company.priority }}</span>
+        </div>
+      </div>
+      <div class="head-actions">
+        <button class="a-btn" type="button" @click="go(`/c/${company.id}/edit`)">✎ 编辑</button>
+        <button class="a-btn a-btn--solid" type="button" @click="pasting = true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4" />
+          </svg>粘贴资料
+        </button>
+      </div>
+    </header>
+    <div v-if="link('url') || link('recruitUrl') || mypages.length" class="detail-tags">
       <a v-if="link('url')" :href="link('url')" target="_blank" rel="noopener noreferrer" class="a-link">公司 HP ↗</a>
       <a v-if="link('recruitUrl')" :href="link('recruitUrl')" target="_blank" rel="noopener noreferrer" class="a-link">採用 HP ↗</a>
       <template v-for="m in mypages" :key="`${m.url}|${m.id}`">
@@ -134,7 +168,30 @@ const link = (key) => webLink(company.value.fields?.[key])
       </template>
     </div>
 
-    <!-- 一眼要看的几项：AI 从备忘里整理出来填，没填的是「待确认」 -->
+    <CompanyFacts :facts="facts" class="overview" />
+    <EditDialog :open="pasting" title="从资料提取公司信息" :busy="state.busy" :can-save="!!material.trim()" save-label="保存到公司备忘" @close="closeMaterial" @save="saveMaterial">
+      <label class="field">
+        <span>粘贴招聘简章、公司概要或说明会文字</span>
+        <textarea v-model="material" rows="7" required placeholder="修士初任給 285,000円&#10;新卒年収 450万円&#10;従業員数 1,200名&#10;設立 2004年4月1日" />
+      </label>
+      <div aria-live="polite">
+        <b v-if="preview.length">本段识别到 {{ preview.length }} 项</b>
+        <p v-else-if="material.trim()" class="hint">暂时没找到明确的数值。可补上字段名和单位，或直接保存原文。</p>
+        <dl v-if="preview.length" class="core">
+          <div v-for="f in preview" :key="f.key" class="core__row">
+            <dt>{{ f.label }}</dt>
+            <dd>
+              {{ f.conflict ? '多条数据待核对' : f.text }} {{ f.key === 'founded' ? '' : f.scope }}
+              <small v-if="f.sub">{{ f.sub }}</small>
+              <small v-if="facts[f.key].value && !facts[f.key].automatic">保留已填值</small>
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <p class="hint">原文保存在「说明会・了解」，并自动更新概览。已填值优先，资料不一致时可在编辑页选定。</p>
+    </EditDialog>
+
+    <h3 v-if="core.length" class="section-label">应聘与工作条件</h3>
     <dl v-if="core.length" class="panel core">
       <div v-for="f in core" :key="f.key" class="core__row">
         <dt>{{ f.label }}</dt>
@@ -179,7 +236,7 @@ const link = (key) => webLink(company.value.fields?.[key])
     <!-- 备忘：随手记，按阶段分组；现在这一关展开 -->
     <p class="section-label">备忘</p>
     <form class="panel add" @submit.prevent="addMemo">
-      <textarea v-model="draft" class="input" rows="2" placeholder="记一笔…（随便写，AI 会把要点整理进上面的表）" aria-label="新备忘" />
+      <textarea v-model="draft" class="input" rows="2" placeholder="记下说明会信息，薪资、员工数等会自动提取" aria-label="新备忘" />
       <div class="add__bar">
         <select v-model="draftPhase" class="input add__phase" aria-label="记到哪一关">
           <option value="">记到现在这一关（{{ memoPhases.find((p) => p.key === phase).title }}）</option>
@@ -266,23 +323,36 @@ const link = (key) => webLink(company.value.fields?.[key])
   border-top: 1px solid var(--c-line);
 }
 
-.subline {
-  margin: -4px 0 6px;
-  font-size: 13px;
-  color: var(--c-muted);
+.company-head, .identity, .head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
-
+.company-head { justify-content: space-between; gap: 14px; }
+.company-head > div:first-child { min-width: 0; flex: 1 1 280px; }
+.company-head .detail-title { font-size: clamp(23px, 3vw, 29px); overflow-wrap: anywhere; }
+.identity { color: var(--c-muted); font-size: 13px; margin-top: 6px; }
+.identity .tag { color: #915407; background: #fff2db; border-color: #f3dfbf; }
+.head-actions .a-btn { min-height: 38px; }
+.head-actions .a-btn--solid { background: #184f45; border-color: #184f45; gap: 6px; }
+.head-actions .a-btn--solid:hover { background: #0b3c32; }
+.detail-tags { gap: 6px 18px; margin-top: 10px; }
+.detail-tags .a-link { color: #126251; font-size: 13px; }
+.overview { margin-top: 20px; }
+.section-label { font-size: 16px; letter-spacing: 0; color: var(--c-ink); font-weight: 650; }
+.core__row small { display: block; color: var(--c-muted); }
 /* 关键项目：手机一列，宽一点两列 */
 .core {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   column-gap: 20px;
-  margin: 12px 0 0;
+  margin: 8px 0 0;
   padding: 6px 14px;
   font-size: 14px;
 }
 
-@media (min-width: 560px) {
+@media (min-width: 760px) {
   .core {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -300,7 +370,7 @@ const link = (key) => webLink(company.value.fields?.[key])
   border-bottom: none;
 }
 
-@media (min-width: 560px) {
+@media (min-width: 760px) {
   .core__row:nth-last-child(2):nth-child(odd) {
     border-bottom: none;
   }

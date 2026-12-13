@@ -25,6 +25,7 @@ test('Excel 保留原有汇总表，也导出环节、旧公司字段和两种�
   state.snap = {
     companies: [{
       id: 'c', name: '青空 & 伙伴', fields: { business: '旧项目' },
+      note: '修士初任給 285000円\n設立 2003年4月1日',
       memos: [{ text: '岗位匹配', by: 'me', phase: 'screen' }],
     }],
     selections: [{
@@ -45,6 +46,10 @@ test('Excel 保留原有汇总表，也导出环节、旧公司字段和两种�
   }
   assert.match(read(1), /青空 &amp; 伙伴/)
   assert.match(read(2), /旧项目/)
+  assert.match(read(2), /成立年限（截至 \d{4}-\d{2}-\d{2}）/)
+  assert.match(read(2), /自动提取（待核对）/)
+  assert.match(read(2), /修士月薪 28.5万円\n成立年限 2003年4月1日 设立/)
+  assert.deepEqual(state.snap.companies[0].fields, { business: '旧项目' })
   assert.match(read(3), /举办日期.*11:30.*问答 &lt;内容&gt;/)
   assert.match(read(4), /岗位匹配/)
   assert.ok(read(5).includes('=1+1\n第二行'))

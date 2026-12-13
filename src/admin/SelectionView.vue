@@ -9,23 +9,29 @@ import More from './More.vue'
 import StageGrid from './StageGrid.vue'
 import StageSheet from './StageSheet.vue'
 import DateKind from './DateKind.vue'
-import { companyFields, dateMeaning, fieldText, stageStatuses, statusLabel, summaryFields } from './config'
+import { dateMeaning, stageStatuses, statusLabel } from './config'
+import { companyProfile, metricKeys } from './companyFacts'
 import { markdown } from './markdown'
 import { dateText as dateLabel } from './schedule'
 import { webLink as isUrl } from './links'
 import { go } from './router'
-import { commit, daysUntil, uid, dueLabel, dueTone, findCompany, findSelection, nextEvent, originalIndex, progress, progressLabel, setStatus, settleWaiting, stageDate, stageTone, state, waitingSince, waitingStages } from './store'
+import { commit, daysUntil, uid, dueLabel, dueTone, findCompany, findSelection, nextEvent, originalIndex, progress, progressLabel, setStatus, settleWaiting, stageDate, stageTone, state, selectionsOf, today, waitingSince, waitingStages } from './store'
 
 const props = defineProps({ id: { type: String, required: true } })
 
 const sel = computed(() => findSelection(props.id))
 const company = computed(() => sel.value && findCompany(sel.value.companyId))
-const summary = computed(() =>
-  summaryFields
-    .map((k) => companyFields.find((f) => f.key === k))
-    .map((f) => ({ label: f.label, value: company.value?.fields?.[f.key]?.trim() && fieldText(f, company.value.fields[f.key].trim()) }))
-    .filter((x) => x.value),
-)
+const summary = computed(() => {
+  const c = company.value
+  if (!c) return []
+  const facts = companyProfile(c, selectionsOf(c.id), today())
+  const industry = !c.hidden?.includes('industry') && c.fields?.industry
+  return [industry, ...[...metricKeys, 'location'].map((key) => {
+    const f = facts[key]
+    if (!f?.value) return ''
+    return `${f.label}${f.automatic ? '✦' : ''} ${f.text}${f.scope === '集团' ? '（集团）' : ''}`
+  })].filter(Boolean)
+})
 const current = computed(() => sel.value && progress(sel.value))
 const next = computed(() => sel.value && nextEvent(sel.value))
 const nextDays = computed(() => next.value && daysUntil(next.value.date))
@@ -179,7 +185,7 @@ const saveStage = async () => {
         <span>公司信息 ›</span>
       </span>
       <span v-if="company.priority || summary.length" class="company-card__body">
-        {{ [company.priority && `志望度 ${company.priority}`, ...summary.map((x) => `${x.label} ${x.value}`)].filter(Boolean).join(' · ') }}
+        {{ [company.priority && `志望度 ${company.priority}`, ...summary].filter(Boolean).join(' · ') }}
       </span>
       <span v-else class="company-card__body">{{ company.note?.trim() ? '有笔记，点进去看' : '还没填，点进去补充' }}</span>
     </button>
