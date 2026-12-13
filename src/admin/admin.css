@@ -16,15 +16,13 @@
   position: sticky;
   top: 0;
   z-index: 5;
-  background: rgba(250, 248, 245, 0.88);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-cream);
 }
 
 .top__inner,
-.tabs,
 .body {
-  max-width: 960px;
+  max-width: 1060px;
   margin: 0 auto;
   padding-left: 16px;
   padding-right: 16px;
@@ -34,12 +32,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 52px;
+  height: 68px;
 }
 
 .top__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-size: 22px;
   font-weight: 800;
+}
+
+.top__title img {
+  border-radius: 9px;
 }
 
 .top__back {
@@ -55,11 +60,18 @@
 
 .top__links {
   display: flex;
-  gap: 16px;
+  align-items: center;
+  gap: 12px;
 }
 
+.top__preview { font-size: 12px; color: var(--c-muted); }
+
 .top__link {
-  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 8px;
   border: 0;
   border-radius: 999px;
   background: none;
@@ -80,7 +92,7 @@
 .tabs {
   display: flex;
   gap: 4px;
-  padding-bottom: 10px;
+  margin: 0 auto;
 }
 
 .tabs__btn {
@@ -99,9 +111,9 @@
 }
 
 .tabs__icon {
-  display: none;
-  width: 24px;
-  height: 24px;
+  display: block;
+  width: 18px;
+  height: 18px;
 }
 
 @media (hover: hover) {
@@ -143,18 +155,16 @@
 }
 
 .body {
-  padding-top: 16px;
-  padding-bottom: 104px; /* 右下角「＋」的位置 */
+  padding-top: 24px;
+  padding-bottom: 56px;
 }
 
 /* 手机：标签栏放到屏幕底部（像 App 一样，大拇指够得着），图标 + 小字 */
 @media (max-width: 759px) {
-  /* 顶栏的毛玻璃会让里面 fixed 的标签栏跟着顶栏走，手机上去掉 */
-  .top {
-    background: rgba(250, 248, 245, 0.97);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
+  .top__inner { height: 54px; }
+  .top__title { font-size: 19px; gap: 8px; }
+  .top__title img { width: 28px; height: 28px; }
+  .tabs--add .tabs__btn:nth-child(2) { margin-right: 60px; }
 
   .tabs {
     position: fixed;
@@ -187,7 +197,8 @@
   }
 
   .tabs__icon {
-    display: block;
+    width: 23px;
+    height: 23px;
   }
 
   /* 角标、小点贴在图标右上角 */
@@ -199,9 +210,9 @@
     margin: 0;
   }
 
-  /* 留出底部标签栏 + 右下角「＋」的高度：滚到底时最后一行不被盖住 */
   .body {
-    padding-bottom: calc(150px + env(safe-area-inset-bottom));
+    padding-top: 16px;
+    padding-bottom: calc(94px + env(safe-area-inset-bottom));
   }
 
   /* 编辑页底部有「保存」栏：这时不显示标签栏 */
@@ -213,6 +224,31 @@
     padding-bottom: 24px;
   }
 }
+
+.admin :where(a, button, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--c-blue);
+  outline-offset: 2px;
+}
+
+.admin :where(button:disabled) {
+  cursor: default;
+}
+
+.admin :where(.item, .state, .day, .group, .sec) {
+  scroll-margin-top: 80px;
+}
+
+.body > .notice {
+  position: sticky;
+  top: 70px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: default;
+}
+.notice .a-link { padding: 0 6px; color: inherit; font-size: 18px; }
 
 .notice {
   margin-bottom: 12px;

@@ -4,14 +4,13 @@
 // 读写的是 token 所属账户的数据（ctx.ns），碰不到别的账户
 // 只给几个小工具（查、加、改），没有删除，也不让 AI 整份覆盖数据；KV 格式和网页保存的一样
 import { companyFields, defaultFlow, kinds, memoPhases, priorities, stageStatuses } from '../src/admin/config.js'
+import { jstDay as today, setStatus, validDay, validTime } from '../src/admin/schedule.js'
 import { readJobs, readMemos, writeJobs, writeMemos } from './adminData.js'
 
 // ---------- 和网页（src/admin/store.js）一样的小工具 ----------
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
-const today = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10) // 日本时间
 const shortName = (name) => name.replace(/株式会社|（株）|\(株\)/g, '').trim() || name
-const isEnded = (status) => stageStatuses.find((s) => s.key === status)?.ended
 
 const STAGE_TEXT = ['format', 'place', 'prep', 'memo']
 // 「我的看法」和「我看中的点」只能用户自己写，连接器拒绝写入
@@ -36,28 +35,32 @@ function findCompany(companies, key) {
   return partial[0] ?? null
 }
 
-function setStatus(st, status) {
-  if (!STATUS_KEYS.includes(status)) fail(`status 只能是 ${STATUS_KEYS.join(' / ')}`)
-  if (status === (st.status || 'todo')) return
-  st.status = status
-  if (status === 'done' || isEnded(status)) st.doneAt = today()
-  else delete st.doneAt
-}
-
 // 把 AI 给的内容写到环节上：没给的项目不动
 function patchStage(st, p) {
+  if (!p || typeof p !== 'object') fail('请提供环节信息')
   if (p.name != null) st.name = String(p.name).trim() || st.name
   if (p.date != null) {
-    if (p.date && !/^\d{4}-\d{2}-\d{2}$/.test(p.date)) fail('date 要写成 YYYY-MM-DD（日本时间）')
+    if (p.date !== '' && !validDay(p.date)) fail('date 要写成存在的日期 YYYY-MM-DD（日本时间）')
     st.date = p.date
+    if (!st.date) st.time = ''
   }
   if (p.time != null) {
-    if (p.time && !/^\d{2}:\d{2}$/.test(p.time)) fail('time 要写成 HH:MM（24 小时制，日本时间）')
+    if (p.time !== '' && !validTime(p.time)) fail('time 要写成 HH:MM（24 小时制，日本时间）')
+    if (p.time && !st.date) fail('填写 time 时还需要日期 date')
     st.time = p.time
   }
+  if (p.dateKind != null) {
+    if (!['deadline', 'event', ''].includes(p.dateKind)) fail('dateKind 只能是 deadline、event 或空字符串')
+    if (p.dateKind) st.dateKind = p.dateKind
+    else delete st.dateKind
+  }
   for (const k of STAGE_TEXT) if (p[k] != null) st[k] = String(p[k])
-  if (p.status != null) setStatus(st, p.status)
+  if (p.status != null) {
+    if (!STATUS_KEYS.includes(p.status)) fail(`status 只能是 ${STATUS_KEYS.join(' / ')}`)
+    setStatus(st, p.status)
+  }
   if (p.passed != null) {
+    if (typeof p.passed !== 'boolean' || (p.passed && st.status !== 'done')) fail('passed 要填布尔值，只有已完成的环节才能标记通过')
     if (p.passed) st.passed = true
     else delete st.passed
   }
@@ -73,6 +76,7 @@ function newStage(p) {
 function newSelection(companyId, { kind = '本選考', course = '', stages, mypage = '', notes = '' }) {
   if (!kinds.includes(kind)) fail(`kind 只能是 ${kinds.join(' / ')}`)
   const now = new Date().toISOString()
+  if (stages != null && !Array.isArray(stages)) fail('stages 要写成数组')
   const list = (stages?.length ? stages : (defaultFlow[kind] ?? [])).map(newStage)
   return { id: uid(), companyId, kind, course: String(course), stages: list, mypage: String(mypage), mypageId: '', notes: String(notes), createdAt: now, updatedAt: now }
 }
@@ -93,10 +97,10 @@ function patchCompany(c, { priority, fields, note }) {
 // ---------- 返回给 AI 看的内容（空的项目不输出，省字数） ----------
 
 const compact = (obj) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== '' && v != null && !(Array.isArray(v) && !v.length)))
-const briefStage = (st) => compact({ id: st.id, name: st.name, status: st.status || 'todo', date: st.date, time: st.time, passed: st.passed })
+const briefStage = (st) => compact({ id: st.id, name: st.name, status: st.status || 'todo', date: st.date, time: st.time, dateKind: st.dateKind, passed: st.passed })
 const fullStage = (st) => compact({ ...briefStage(st), doneAt: st.doneAt, format: st.format, place: st.place, prep: st.prep, memo: st.memo })
 const viewSelection = (sel, stage, origin) =>
-  compact({ id: sel.id, kind: sel.kind, course: sel.course, mypage: sel.mypage, notes: sel.notes, stages: sel.stages.map(stage), url: origin && `${origin}/#/s/${sel.id}` })
+  compact({ id: sel.id, kind: sel.kind, course: sel.course, mypage: sel.mypage, notes: sel.notes, stages: (sel.stages ?? []).map(stage), url: origin && `${origin}/#/s/${sel.id}` })
 
 // ---------- 工具 ----------
 
@@ -104,6 +108,7 @@ const stageProps = {
   name: { type: 'string', description: '环节名，尽量用日语原文。例：ES、Webテスト、一次面接、説明会、内々定' },
   status: { type: 'string', enum: STATUS_KEYS, description: 'todo 未开始 / booked 已预约（日程已定）/ done 完成 / fail 被刷（这条选考结束）/ decline 自己辞退 / missed 错过了期限' },
   date: { type: 'string', description: 'YYYY-MM-DD，日本时间。status=todo 时表示截止日，booked 时表示参加的那天。传空字符串可以清掉' },
+  dateKind: { type: 'string', enum: ['deadline', 'event', ''], description: 'deadline 提交或预约截止日，event 举办日。传空字符串恢复按环节名判断。已预约时按参加日处理' },
   time: { type: 'string', description: 'HH:MM，24 小时制，日本时间。传空字符串可以清掉' },
   format: { type: 'string', description: '形式。例：オンライン、対面、録画' },
   place: { type: 'string', description: '地点，或者线上会议的 URL' },
@@ -123,9 +128,14 @@ const tools = [
     inputSchema: { type: 'object', properties: { query: { type: 'string', description: '只看名字里包含这段文字的公司（可选）' } } },
     async run({ query }, { env, ns }) {
       const { selections, companies } = await readJobs(env, ns)
+      const byCompany = new Map()
+      for (const s of selections) {
+        if (!byCompany.has(s.companyId)) byCompany.set(s.companyId, [])
+        byCompany.get(s.companyId).push(s)
+      }
       const list = companies
         .filter((c) => !query || c.name.includes(query) || shortName(c.name).includes(shortName(query)))
-        .map((c) => compact({ id: c.id, name: c.name, priority: c.priority, selections: selections.filter((s) => s.companyId === c.id).map((s) => compact({ id: s.id, kind: s.kind, course: s.course, stages: s.stages.map(briefStage) })) }))
+        .map((c) => compact({ id: c.id, name: c.name, priority: c.priority, selections: (byCompany.get(c.id) ?? []).map((s) => compact({ id: s.id, kind: s.kind, course: s.course, stages: (s.stages ?? []).map(briefStage) })) }))
       return { today: today(), companies: list }
     },
   },
@@ -306,7 +316,8 @@ const RULES = `用户会贴邮件、募集要項、截图，或者随口说一�
 - 说明会、座谈会、面谈的邀请：add_selection，kind 用「イベント」。
 - インターン、1day 仕事体験：add_selection，kind 用「インターン」。
 - 面试或活动的日程定了：save_stage，status=booked，写上 date、time、place。
-- ES、Webテスト 等的截止日：save_stage，status=todo，date 写截止日。
+- ES、Webテスト 等的截止日：save_stage，status=todo，dateKind=deadline，date 写截止日，即使有具体钟点也不要标成已预约。
+- 已确定举办日期、无需再预约的活动：dateKind=event，date 写举办日。
 - 通过的通知：把通过的环节记成 status=done、passed=true；原文里有下一步的日期就一起记上。
 - 不合格（お祈り）：把那个环节记成 status=fail。
 - 用户说做完了、交了：把那个环节记成 status=done。

@@ -1,15 +1,17 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { dateMeaning } from './config'
+import { compareStages, dateText as dateLabel } from './schedule'
+import { webLink as isUrl } from './links'
 import { go } from './router'
-import { agenda, commit, setStatus, state } from './store'
+import { agenda, commit, dueLabel, dueTone, isPast, setStatus, state } from './store'
 
 // 待办「按类型」：把还没做的 ES、笔试、面试各归一组，方便找个时间一口气做完同一类
 // 数据和「按日期」一样来自 agenda（有日期的 + 当前一步还没写日期的），只是换个分法
 const TYPES = [
-  { key: 'es', title: 'ES・书类', hint: '还没交的 ES、エントリー、書類', re: /ES|エントリーシート|書類|履歴書|応募|エントリー/i },
-  { key: 'test', title: '笔试', hint: 'SPI、玉手箱、Webテスト、適性検査、コーディング…', re: /テスト|SPI|適性|検査|玉手箱|TG-WEB|GAB|CAB|筆記|コーディング|課題/i },
-  { key: 'interview', title: '面试', hint: '还没面的，含 AI面接・録画面接', re: /面接|面談|GD|グループ/ },
+  { key: 'es', title: 'ES・书类', hint: '还没交的 ES、エントリー、書類', re: /ES|エントリーシート|書類|履歴書|応募|エントリー|书类|简历/i },
+  { key: 'test', title: '笔试', hint: 'SPI、玉手箱、Webテスト、適性検査、コーディング…', re: /テスト|SPI|適性|検査|玉手箱|TG-WEB|GAB|CAB|筆記|コーディング|課題|笔试|网测|课题/i },
+  { key: 'interview', title: '面试', hint: '还没面的，含 AI面接・録画面接', re: /面接|面談|GD|グループ|面试|面谈/ },
 ]
 const typeOf = (st) => {
   if (dateMeaning(st) === 'result') return []
@@ -17,29 +19,25 @@ const typeOf = (st) => {
   return TYPES.filter((t) => t.re.test(st.name)).map((t) => t.key)
 }
 
-const weekday = ['日', '一', '二', '三', '四', '五', '六']
-const dateLabel = (day) => `${Number(day.slice(5, 7))}/${Number(day.slice(8))}（${weekday[new Date(`${day}T00:00`).getDay()]}）`
-const isUrl = (v) => /^https?:\/\//.test(v ?? '')
 
 const groups = computed(() => {
   const all = [...agenda.value.dated, ...agenda.value.undated.filter((x) => x.st.id)]
   return TYPES.map((t) => {
     const list = all.filter((x) => typeOf(x.st).includes(t.key))
     // 有日期的按日期，过期的放后面，没日期的最后
-    const rank = (x) => (x.days == null ? 2 : x.days < 0 ? 1 : 0)
-    list.sort((a, b) => rank(a) - rank(b) || (a.st.date + (a.st.time || '99')).localeCompare(b.st.date + (b.st.time || '99')))
+    const rank = (x) => (x.days == null ? 2 : isPast(x) ? 1 : 0)
+    list.sort((a, b) => rank(a) - rank(b) || compareStages(a.st, b.st))
     return { ...t, list }
   })
 })
 
 const whenText = (x) => {
   if (!x.st.date) return '没写日期'
-  const d = x.days
-  const due = d < 0 ? `过了 ${-d} 天` : d === 0 ? '今天' : d === 1 ? '明天' : `还有 ${d} 天`
-  const what = dateMeaning(x.st) === 'event' ? (x.st.time ? `${x.st.time} 开始` : '那天参加') : dateMeaning(x.st) === 'unbooked' ? '前要预约' : '截止'
-  return `${dateLabel(x.st.date)} ${what} · ${due}`
+  const due = x.days === 0 && isPast(x) ? '已过时间' : dueLabel(x.days)
+  const what = { event: x.st.time ? '开始' : '那天参加', unbooked: '前要预约', deadline: '截止' }[dateMeaning(x.st)]
+  return `${dateLabel(x.st.date)} ${x.st.time || ''}${what} · ${due}`
 }
-const tone = (x) => (x.days == null ? '' : x.days < 0 ? 'past' : x.days <= 1 ? 'red' : x.days <= 3 ? 'orange' : '')
+const tone = (x) => (x.days == null ? '' : isPast(x) ? 'past' : dueTone(x.days))
 
 // 点组标题收起 / 展开，记在本机
 const read = () => {
@@ -62,7 +60,7 @@ const toggle = (key) => {
 }
 // 收起时提示最近的一件
 const nextText = (g) => {
-  const x = g.list.find((y) => y.days != null && y.days >= 0) ?? g.list[0]
+  const x = g.list.find((y) => y.days != null && !isPast(y)) ?? g.list[0]
   return x ? `最近：${x.company}${x.st.date ? ` · ${dateLabel(x.st.date)}` : ''}` : '没有'
 }
 

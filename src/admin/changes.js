@@ -1,19 +1,20 @@
 // 「上次看过以后的变化」：每天早上 Claude 同步完邮件，一打开就知道改了什么
 // 这台设备上记一份「看过的样子」（localStorage，不动线上数据），打开时和现在的数据比
 // 自己在这台设备上改的，保存成功后顺手记成「看过」，不会算进变化里
-import { computed, ref } from 'vue'
-import { statusLabel } from './config'
-import { companyName, selections, shortName, state } from './store'
+import { computed, shallowRef } from 'vue'
+import { dateLabel, dateMeaning, statusLabel } from './config.js'
+import { companyName, selections, shortName, state } from './store.js'
 
 const KEY = 'admin.seen'
 const read = () => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    const value = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    return value && Object.values(value).every((entry) => entry?.s && typeof entry.s === 'object') ? value : null
   } catch {
     return null
   }
 }
-const seen = ref(read())
+const seen = shallowRef(null)
 const save = (v) => {
   seen.value = v
   try {
@@ -23,7 +24,10 @@ const save = (v) => {
   }
 }
 
-const stageSig = (st) => ({ s: st.status || 'todo', d: st.date ?? '', t: st.time ?? '', p: st.passed ? 1 : 0, n: st.name })
+const stageSig = (st) => ({
+  s: st.status || 'todo', d: st.date ?? '', t: st.time ?? '', p: st.passed ? 1 : 0, n: st.name,
+  meaning: st.date ? dateMeaning(st) : '',
+})
 const sigOf = (list) => Object.fromEntries(list.map((sel) => [sel.id, { k: sel.kind, s: Object.fromEntries((sel.stages ?? []).map((st) => [st.id, stageSig(st)])) }]))
 
 const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`
@@ -43,6 +47,7 @@ function describe(before, now) {
     if (!now.d) return `${now.n} 日期清掉了`
     return before.d ? `${now.n} 改到 ${when(now)}` : `${now.n} 定在 ${when(now)}`
   }
+  if (before.meaning && now.meaning && before.meaning !== now.meaning) return `${now.n} 改为${dateLabel[now.meaning]}`
   return ''
 }
 
@@ -60,7 +65,7 @@ export const changes = computed(() => {
       continue
     }
     for (const st of sel.stages ?? []) {
-      const text = describe(old.s[st.id], stageSig(st))
+      const text = describe(old.s?.[st.id], stageSig(st))
       if (text) push(text, st.id)
     }
   }
@@ -69,7 +74,9 @@ export const changes = computed(() => {
 
 // 第一次打开（还没记过）：把现在的样子当成「看过」，不显示一大堆
 export function initSeen() {
-  if (!seen.value && state.snap) save(sigOf(selections.value))
+  if (!state.snap || seen.value) return
+  seen.value = read()
+  if (!seen.value) save(sigOf(selections.value))
 }
 export const markAllSeen = () => save(sigOf(selections.value))
 

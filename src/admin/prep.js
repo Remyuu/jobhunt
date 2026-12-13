@@ -3,6 +3,8 @@
 // 不改数据，只是读的时候认一下：「服装：」「内容：」「持ち物：」「类型：」这样开头的行；
 // 一行末尾是网址的（「会社紹介資料：https://…」「[原邮件：…](https://…)」）单独列成链接
 
+import { webLink } from './links.js'
+
 const URL_RE = /https?:\/\/[^\s<)）]+/
 const MD_LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g
 
@@ -77,7 +79,7 @@ export function parsePrep(prep = '', { name = '', place = '' } = {}) {
   for (const { head, rest } of items) {
     const tail = rest.length ? `\n${rest.join('\n')}` : ''
     const link = !rest.length && lineLink(head)
-    if (link) {
+    if (link && webLink(link.url)) {
       addLink(link)
       continue
     }

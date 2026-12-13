@@ -1,34 +1,45 @@
 <script setup>
 // 「日历」标签页：一个月一页，截止和要去的都放在格子里；点某天，下面列出那天的事
 // 手机上格子太窄，只画小圆点；宽屏直接写「13:00 公司 环节」
-import { computed, nextTick, onUnmounted, ref, watchEffect } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch, watchEffect } from 'vue'
 import AccountPanel from './AccountPanel.vue'
 import AiConnect from './AiConnect.vue'
 import CalendarSubscribe from './CalendarSubscribe.vue'
 import StageSheet from './StageSheet.vue'
-import { go } from './router'
+import { dateText as shortDay, validDay } from './schedule'
+import { go, route } from './router'
 import { calendarItems, state, today } from './store'
 
 const weekday = ['一', '二', '三', '四', '五', '六', '日'] // 周一开头
 const pad = (n) => String(n).padStart(2, '0')
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
-const todayStr = today()
-const selected = ref(todayStr)
-// 右下角「＋ 记一件事」默认记在选中的这天
+const todayStr = computed(today)
+const selected = ref(validDay(route.query.day) ? route.query.day : today())
+// 「＋ 记一件事」默认记在选中的这天
 watchEffect(() => (state.pickedDay = selected.value))
 onUnmounted(() => (state.pickedDay = ''))
-const month = ref(todayStr.slice(0, 7)) // YYYY-MM
+const month = ref(selected.value.slice(0, 7)) // YYYY-MM
 
 const shift = (n) => {
   const [y, m] = month.value.split('-').map(Number)
   const d = new Date(y, m - 1 + n, 1)
   month.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
+  // 切到短月份时选最后一天。下方的列表和快速新增的默认日期始终在当前月份内。
+  const last = new Date(y, m + n, 0).getDate()
+  selected.value = `${month.value}-${pad(Math.min(Number(selected.value.slice(-2)), last))}`
 }
 const backToToday = () => {
-  month.value = todayStr.slice(0, 7)
-  selected.value = todayStr
+  month.value = today().slice(0, 7)
+  selected.value = today()
 }
+watch(() => route.query.day, (date) => {
+  selected.value = validDay(date) ? date : today()
+  month.value = selected.value.slice(0, 7)
+})
+watch(todayStr, (_, previous) => {
+  if (selected.value === previous) backToToday()
+})
 const title = computed(() => {
   const [y, m] = month.value.split('-').map(Number)
   return `${y} 年 ${m} 月`
@@ -69,10 +80,9 @@ const picked = ref(null)
 const dayItems = computed(() => byDay.value[selected.value] ?? [])
 // 这天空着：列出后面最近的 3 件还没做的，点一下跳到那天
 const upcoming = computed(() =>
-  dayItems.value.length ? [] : calendarItems.value.filter((x) => x.date > selected.value && !['done', 'off'].includes(x.tone)).slice(0, 3),
+  dayItems.value.length ? [] : calendarItems.value.filter((x) => x.date > selected.value && !['done', 'off', 'past'].includes(x.tone)).slice(0, 3),
 )
 const jumpTo = (x) => pick({ key: x.date, other: x.date.slice(0, 7) !== month.value })
-const shortDay = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}（${'日一二三四五六'[new Date(`${d}T00:00`).getDay()]}）`
 const dayTitle = computed(() => {
   const d = new Date(`${selected.value}T00:00`)
   return `${d.getMonth() + 1} 月 ${d.getDate()} 日（${'日一二三四五六'[d.getDay()]}）`
@@ -98,7 +108,7 @@ const legend = [
       <button v-if="month !== todayStr.slice(0, 7) || selected !== todayStr" type="button" class="a-link mcal__today" @click="backToToday">回到今天</button>
     </header>
 
-    <div class="mcal__grid" role="grid">
+    <div class="mcal__grid" role="group" :aria-label="title">
       <span v-for="w in weekday" :key="w" class="mcal__wd" :class="{ 'mcal__wd--end': w === '六' || w === '日' }">{{ w }}</span>
       <button
         v-for="c in cells"
@@ -107,6 +117,8 @@ const legend = [
         class="cell"
         :class="{ 'is-other': c.other, 'is-today': c.key === todayStr, 'is-picked': c.key === selected, 'is-past': c.key < todayStr }"
         :aria-label="`${c.key}，${c.items.length} 件`"
+        :aria-current="c.key === todayStr ? 'date' : undefined"
+        :aria-pressed="c.key === selected"
         @click="pick(c)"
       >
         <span class="cell__day"><span class="cell__num">{{ c.day }}</span></span>

@@ -1,7 +1,7 @@
-// 导出 Excel：生成一个真正的 .xlsx（两张表：选考、企業分析），不依赖第三方库
+// 导出 Excel。保留原来的两张汇总表，另列各环节和两种备忘，不导出图片。
 // xlsx 本质是 zip 里放几份 XML，这里用不压缩的 zip（store）拼出来
-import { companyFields, statusLabel } from './config'
-import { companyName, findCompany, nextEvent, progressLabel, state } from './store'
+import { companyFields, dateLabel, dateMeaning, legacyLabels, memoPhases, statusLabel } from './config.js'
+import { companyName, findCompany, nextEvent, progressLabel, state, today } from './store.js'
 
 const esc = (v) =>
   String(v ?? '')
@@ -13,16 +13,20 @@ const esc = (v) =>
 
 const colName = (i) => (i < 26 ? '' : colName(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26))
 
-function sheetXml(rows) {
+function sheetXml({ rows, widths }) {
+  const cols = rows[0].map((_, i) =>
+    `<col min="${i + 1}" max="${i + 1}" width="${widths[i] ?? 22}" customWidth="1"/>`,
+  ).join('')
+  const area = `A1:${colName(rows[0].length - 1)}${rows.length}`
   const body = rows
     .map(
       (row, r) =>
-        `<row r="${r + 1}">${row
-          .map((v, c) => `<c r="${colName(c)}${r + 1}" t="inlineStr"${r === 0 ? ' s="1"' : ''}><is><t xml:space="preserve">${esc(v)}</t></is></c>`)
+        `<row r="${r + 1}"${r === 0 ? ' ht="24" customHeight="1"' : ''}>${row
+          .map((v, c) => `<c r="${colName(c)}${r + 1}" t="inlineStr" s="${r === 0 ? 1 : 2}"><is><t xml:space="preserve">${esc(v)}</t></is></c>`)
           .join('')}</row>`,
     )
     .join('')
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetData>${body}</sheetData></worksheet>`
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${body}</sheetData><autoFilter ref="${area}"/></worksheet>`
 }
 
 function workbookFiles(sheets) {
@@ -38,8 +42,22 @@ function workbookFiles(sheets) {
     'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships">${sheets
       .map((_, i) => `<Relationship Id="rId${i + 1}" Type="${ns}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`)
       .join('')}<Relationship Id="rId${sheets.length + 1}" Type="${ns}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
-    'xl/styles.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${ns}/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/></font><font><b/><sz val="11"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf fontId="1" applyFont="1"/></cellXfs></styleSheet>`,
-    ...Object.fromEntries(sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s.rows)])),
+    'xl/styles.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      <styleSheet xmlns="${ns}/spreadsheetml/2006/main">
+        <fonts count="2"><font><sz val="11"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/></font></fonts>
+        <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
+          <fill><patternFill patternType="solid"><fgColor rgb="FF2B3A55"/><bgColor indexed="64"/></patternFill></fill>
+        </fills>
+        <borders count="1"><border/></borders>
+        <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+        <cellXfs count="3">
+          <xf xfId="0"/>
+          <xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>
+          <xf xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+        </cellXfs>
+        <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+      </styleSheet>`,
+    ...Object.fromEntries(sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s)])),
   }
 }
 
@@ -125,27 +143,62 @@ function selectionRows() {
 }
 
 function companyRows() {
-  const head = ['公司名', '志望度', '笔记', ...companyFields.map((f) => f.label), '说明会·OB 访问记录']
+  const keys = new Set(companyFields.map((f) => f.key))
+  const extra = new Set()
+  for (const c of state.snap.companies) {
+    for (const key of Object.keys(c.fields ?? {})) if (!keys.has(key) && c.fields[key]) extra.add(key)
+  }
+  const head = ['公司名', '志望度', '笔记', ...companyFields.map((f) => f.label), '说明会·OB 访问记录', ...[...extra].map((k) => legacyLabels[k] || k)]
   const rows = state.snap.companies.map((c) => [
-    c.name,
-    c.priority,
-    c.note,
+    c.name, c.priority, c.note,
     ...companyFields.map((f) => c.fields?.[f.key]),
     (c.events ?? []).map((e) => `[${e.date} ${e.type}${e.who ? ` ${e.who}` : ''}] ${e.notes}`).join('\n'),
+    ...[...extra].map((k) => c.fields?.[k]),
   ])
   return [head, ...rows]
 }
 
+function stageRows() {
+  const head = ['公司', '种类', '職種・コース', '环节', '状态', '已通过', '日期用途', '日期', '日本时间', '完成或结束日', '形式', '链接或地点', '要准备的', '记录']
+  const rows = state.snap.selections.flatMap((s) => (s.stages ?? []).map((st) => [
+    companyName(s.companyId), s.kind, s.course, st.name, statusLabel(st.status),
+    st.passed && st.status === 'done' ? '是' : '', st.date ? dateLabel[dateMeaning(st)] : '',
+    st.date, st.time, st.doneAt, st.format, st.place, st.prep, st.memo,
+  ]))
+  return [head, ...rows]
+}
+
+function companyMemoRows() {
+  const head = ['公司', '日期', '阶段', '作者', '内容']
+  const rows = state.snap.companies.flatMap((c) => (c.memos ?? []).map((m) => [
+    c.name, m.date, memoPhases.find((p) => p.key === (m.phase || 'explore'))?.title ?? m.phase,
+    m.by === 'ai' ? 'AI' : '我', m.text,
+  ]))
+  return [head, ...rows]
+}
+
+function memoRows() {
+  const head = ['标题', '内容', '创建时间（日本）', '修改时间（日本）']
+  const format = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', dateStyle: 'short', timeStyle: 'short' })
+  const stamp = (v) => Number.isFinite(Date.parse(v)) ? format.format(new Date(v)) : v
+  return [head, ...state.snap.memos.map((m) => [m.title, m.body, stamp(m.createdAt), stamp(m.updatedAt)])]
+}
+
+export function buildWorkbook() {
+  return zip(workbookFiles([
+    { name: '选考', rows: selectionRows(), widths: [28, 16, 24, 14, 24, 22, 22, 52, 36, 18, 46] },
+    { name: '企業分析', rows: companyRows(), widths: [28, 14, 52] },
+    { name: '选考环节', rows: stageRows(), widths: [28, 16, 24, 24, 14, 12, 18, 16, 14, 18, 14, 40, 52, 52] },
+    { name: '公司备忘', rows: companyMemoRows(), widths: [28, 16, 22, 12, 70] },
+    { name: '我的备忘', rows: memoRows(), widths: [28, 70, 24, 24] },
+  ]))
+}
+
 export function exportExcel() {
-  const blob = zip(
-    workbookFiles([
-      { name: '选考', rows: selectionRows() },
-      { name: '企業分析', rows: companyRows() },
-    ]),
-  )
+  const blob = buildWorkbook()
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = `就活追踪_${new Date().toLocaleDateString('sv-SE')}.xlsx`
+  a.download = `就活追踪_${today()}.xlsx`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }

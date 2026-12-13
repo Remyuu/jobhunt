@@ -1,28 +1,33 @@
 <script setup>
 // 点环节格子弹出的面板：一下改状态、日期 + 写两句记录；形式、地点、准备这些去「更多」里写
 // 最上面是「参加信息」：参加链接（Zoom / Teams / Meet…）一键打开；邮件要点按 类型 / 内容 / 服装 / 带的东西 / 链接 / 其他 分开放；时间过了就收起来
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import DateKind from './DateKind.vue'
 import EditDialog from './EditDialog.vue'
 import MemoField from './MemoField.vue'
 import { dateMeaning, hasResult } from './config'
+import { meetingApp, webLink } from './links'
 import { markdown } from './markdown'
 import { parsePrep } from './prep'
-import { commit, findSelection, setStatus, state, today } from './store'
+import { commit, findSelection, originalIndex, setStatus, state, today } from './store'
 
 const props = defineProps({ selId: { type: String, default: '' }, stageId: { type: String, default: '' } })
 const emit = defineEmits(['close', 'more'])
 
-const stage = computed(() => findSelection(props.selId)?.stages.find((s) => s.id === props.stageId))
+// 保留打开面板时的原记录。409 替换快照后仍可复制草稿，也能阻止覆盖或误删其他环节。
+const stage = shallowRef()
+watch(
+  () => [props.selId, props.stageId],
+  ([selId, stageId]) => (stage.value = findSelection(selId)?.stages?.find((st) => st.id === stageId)),
+  { immediate: true },
+)
 
 // 参加信息：地点是网址就做成按钮，按网址认出是哪种会议
-const link = computed(() => (/^https?:\/\//.test(stage.value?.place ?? '') ? stage.value.place.trim() : ''))
+const link = computed(() => webLink(stage.value?.place))
 const linkLabel = computed(() => {
   const u = link.value
-  if (/zoom\.us/.test(u)) return '进 Zoom'
-  if (/teams\.microsoft|teams\.live/.test(u)) return '进 Teams'
-  if (/meet\.google/.test(u)) return '进 Google Meet'
-  if (/webex/.test(u)) return '进 Webex'
+  const app = meetingApp(u)
+  if (app) return `进 ${app}`
   if (/mypage|axol\.jp|i-webs\.jp|e2r\.jp/i.test(u)) return '打开 MyPage'
   return '打开链接'
 })
@@ -74,7 +79,7 @@ let from = ''
 watch(
   stage,
   (st) => {
-    if (!st || from) return
+    if (!st) return
     pick.value = optionOf(st)
     memo.value = st.memo ?? ''
     date.value = st.date ?? ''
@@ -93,50 +98,46 @@ watch(pick, (k, old) => {
 })
 // 日期清空了，时间也一起清掉（没有日期的时间没意义）
 watch(date, (d) => d || (time.value = ''))
-const reset = () => (from = '')
 
 const close = () => {
   if (snapshot() !== from && !confirm('改的内容还没保存，确定关掉？')) return
-  reset()
   emit('close')
 }
 
 const mutate = (fn) =>
   commit((selections) => {
     const sel = selections.find((s) => s.id === props.selId)
-    fn(sel, sel.stages.find((x) => x.id === props.stageId))
+    if (!sel) throw new Error('该选考已被删除。')
+    fn(sel, sel.stages[originalIndex(sel.stages, stage.value)])
   })
 
 const save = async () => {
   if (pick.value === 'booked' && !(date.value && time.value)) return
   const ok = await mutate((sel, st) => {
     const k = pick.value
+    if (dateKind.value) st.dateKind = dateKind.value
     setStatus(st, k === 'wait' || k === 'pass' ? 'done' : k)
-    if (k === 'pass') st.passed = true
+    if (k === 'pass' && hasResult(st)) st.passed = true
     else delete st.passed
     st.memo = memo.value
     // 日期、时间：只在改了的时候写回，没改的原样不动
     const t = date.value ? time.value : ''
     if (date.value !== (st.date ?? '')) st.date = date.value
     if (t !== (st.time ?? '')) st.time = t
-    if (dateKind.value) st.dateKind = dateKind.value
   })
   if (!ok) return
-  reset()
   emit('close')
 }
 
 const remove = async () => {
   if (!confirm(`删除「${stage.value.name}」这个环节？`)) return
   if (!(await mutate((sel, st) => sel.stages.splice(sel.stages.indexOf(st), 1)))) return
-  reset()
   emit('close')
 }
 
 const more = () => {
   const st = stage.value
   if (snapshot() !== from && !confirm('这里改的还没保存，先不管它？')) return
-  reset()
   emit('more', st)
 }
 </script>

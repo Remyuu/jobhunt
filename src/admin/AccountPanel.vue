@@ -45,7 +45,8 @@ async function makeInvite() {
 </script>
 
 <template>
-  <section class="acct">
+  <p v-if="auth.me?.preview" class="hint">当前为本地预览，数据仅保存在本机。账户和邀请功能请在登录模式下使用。</p>
+  <section v-else class="acct">
     <button type="button" class="acct__head" @click="toggle">
       <span>👤 账户</span>
       <span>{{ open ? '收起' : '设置 ›' }}</span>

@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "local": "npm run build && npx --yes wrangler@4.173.1 dev --local --ip 127.0.0.1 --port 8788 --no-infer-origin-from-routes --var DEV_BYPASS_LOGIN:1 --persist-to .wrangler/preview",
+    "test": "node --test",
     "build": "vite build",
     "preview": "vite preview"
   },

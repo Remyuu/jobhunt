@@ -186,7 +186,7 @@ export async function login(request, env) {
     return json({ error: left > 0 ? `邮箱或密码不对（还能再试 ${left} 次）` : '试错太多次了，请 15 分钟后再试' }, 401)
   }
   await limit.clear()
-  const res = json({ ok: true })
+  const res = json({ ok: true, me: accountInfo(acc) })
   res.headers.append('Set-Cookie', await sessionCookie(env, acc, 'p'))
   return res
 }
@@ -200,11 +200,8 @@ export function logout() {
 
 // ---------- 登录后的账户操作（经过 checkSession） ----------
 
-// GET /api/admin/me
-export function me(session) {
-  const { acc } = session
-  return json({ email: acc.email, owner: acc.id === OWNER, hasPassword: !!acc.hash })
-}
+// 只返回页面需要的账户字段。首屏和登录时一并返回，省去单独请求 /me。
+export const accountInfo = (acc) => ({ id: acc.id, email: acc.email, owner: acc.id === OWNER, hasPassword: !!acc.hash })
 
 // POST /api/admin/password ← { password, current? }
 // 还没设过密码、或者刚用 Google 登录（15 分钟内）不用旧密码；否则要输旧密码
@@ -245,7 +242,7 @@ export async function createInvite(env, session) {
 // ---------- Google 登录 ----------
 
 // 假 Google 只给本地测试：要设 DEV_FAKE_GOOGLE=1，而且没配真正的 Google secret（线上一定配了，所以线上永远不会走到这里）
-// （wrangler dev 会把请求地址改写成线上域名，没法靠 hostname 判断是不是本地）
+// 本地测试用 --no-infer-origin-from-routes 保留本机地址。
 const fakeGoogle = (env) => env.DEV_FAKE_GOOGLE === '1' && !env.GOOGLE_CLIENT_SECRET
 const callbackUrl = (url) => `${url.origin}/api/auth/google/callback`
 

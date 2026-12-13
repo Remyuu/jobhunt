@@ -4,9 +4,9 @@ import ImageList from './ImageList.vue'
 import More from './More.vue'
 import { defaultFlow, kinds, stagePresets, templates } from './config'
 import { back, go, useLeaveGuard } from './router'
-import { commit, companies, companyName, ensureCompany, findSelection, state, uid } from './store'
+import { commit, companies, companyName, ensureCompany, findSelection, originalIndex, removeOriginal, state, uid } from './store'
 
-// id 为空 = 新增；companyId 是从公司页点「新增选考」时带过来的；kind 是右下角「＋」里选的种类
+// id 为空 = 新增；companyId 是从公司页点「新增选考」时带过来的；kind 是导航栏「＋」里选的种类
 const props = defineProps({ id: { type: String, default: '' }, companyId: { type: String, default: '' }, kind: { type: String, default: '' } })
 
 const newStage = (name) => ({ id: uid(), name, status: 'todo', date: '', time: '', format: '', place: '', prep: '', memo: '' })
@@ -110,8 +110,9 @@ const save = async () => {
   if (!company.trim()) return
   const id = props.id || uid()
   const ok = await commit((selections, companies) => {
-    const record = { ...data, id, companyId: ensureCompany(companies, company), updatedAt: new Date().toISOString() }
-    const i = selections.findIndex((s) => s.id === id)
+    const i = originalIndex(selections, original)
+    const companyId = ensureCompany(companies, company)
+    const record = { ...data, id, companyId, updatedAt: new Date().toISOString() }
     if (i >= 0) selections[i] = record
     else selections.push({ ...record, createdAt: record.updatedAt })
   })
@@ -122,14 +123,15 @@ const save = async () => {
 
 const remove_ = async () => {
   if (!confirm(`删除「${form.value.company}${form.value.kind ? ` · ${form.value.kind}` : ''}」这条选考？`)) return
-  if (!(await commit((selections) => selections.splice(selections.findIndex((s) => s.id === props.id), 1)))) return
+  if (!(await commit((selections) => removeOriginal(selections, original)))) return
   release()
   go('/c', { replace: true })
 }
 </script>
 
 <template>
-  <form class="form" @submit.prevent="save">
+  <p v-if="id && !original" class="state">找不到这条记录，可能已经删除了。</p>
+  <form v-else class="form" @submit.prevent="save">
     <div class="detail-bar">
       <button type="button" class="back" @click="back(id ? `/s/${id}` : '/c')">取消</button>
       <b>{{ id ? '编辑选考' : '新增选考' }}</b>

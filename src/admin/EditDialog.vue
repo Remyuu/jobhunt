@@ -1,5 +1,6 @@
 <script setup>
 import { nextTick, ref, watch } from 'vue'
+import { state } from './store'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -18,28 +19,30 @@ watch(
     const el = dialog.value
     if (!el) return
     if (open && !el.open) {
+      state.notice = ''
       el.showModal()
       // 打开时浏览器会把焦点放在右上角的「×」上，手机上会显示一圈蓝框；改成让整个面板拿焦点
       el.focus()
     }
     if (!open && el.open) el.close()
-    document.documentElement.style.overflow = open ? 'hidden' : ''
   },
+  { immediate: true },
 )
 
 const onClick = (e) => {
-  if (e.target === dialog.value) emit('close')
+  if (!props.busy && e.target === dialog.value) emit('close')
 }
 </script>
 
 <template>
-  <dialog ref="dialog" class="sheet" tabindex="-1" @click="onClick" @cancel.prevent="emit('close')">
+  <dialog ref="dialog" class="sheet" tabindex="-1" @click="onClick" @cancel.prevent="!busy && emit('close')">
     <form v-if="open" class="sheet__card" @submit.prevent="emit('save')">
       <header class="sheet__head">
         <h2 class="sheet__title">{{ title }}</h2>
-        <button type="button" class="sheet__close" aria-label="关闭" @click="emit('close')">×</button>
+        <button type="button" class="sheet__close" aria-label="关闭" :disabled="busy" @click="emit('close')">×</button>
       </header>
 
+      <p v-if="state.notice" class="notice" role="alert" @click="state.notice = ''">{{ state.notice }}</p>
       <div class="sheet__body">
         <slot />
       </div>
@@ -109,6 +112,8 @@ const onClick = (e) => {
   color: var(--c-ink);
   cursor: pointer;
 }
+
+.sheet__card .notice { margin: 0 24px 4px; }
 
 .sheet__body {
   display: grid;

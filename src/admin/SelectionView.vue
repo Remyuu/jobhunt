@@ -11,8 +11,10 @@ import StageSheet from './StageSheet.vue'
 import DateKind from './DateKind.vue'
 import { companyFields, dateMeaning, fieldText, stageStatuses, statusLabel, summaryFields } from './config'
 import { markdown } from './markdown'
+import { dateText as dateLabel } from './schedule'
+import { webLink as isUrl } from './links'
 import { go } from './router'
-import { commit, daysUntil, uid, dueLabel, dueTone, findCompany, findSelection, nextEvent, progress, progressLabel, setStatus, settleWaiting, stageDate, stageTone, state, waitingSince, waitingStages } from './store'
+import { commit, daysUntil, uid, dueLabel, dueTone, findCompany, findSelection, nextEvent, originalIndex, progress, progressLabel, setStatus, settleWaiting, stageDate, stageTone, state, waitingSince, waitingStages } from './store'
 
 const props = defineProps({ id: { type: String, required: true } })
 
@@ -36,8 +38,6 @@ const status = computed(() => {
   const since = waitingSince(waiting.value)
   return since && daysUntil(since) < 0 ? `${label}（已等 ${-daysUntil(since)} 天）` : label
 })
-const weekday = ['日', '一', '二', '三', '四', '五', '六']
-const dateLabel = (day) => `${Number(day.slice(5, 7))}/${Number(day.slice(8))}（${weekday[new Date(`${day}T00:00`).getDay()]}）`
 const verb = (st) => ({ event: '开始', deadline: '截止', unbooked: '（还没预约）', result: '出结果' })[dateMeaning(st)]
 const copied = ref(false)
 const copyId = async () => {
@@ -46,7 +46,6 @@ const copyId = async () => {
   setTimeout(() => (copied.value = false), 1500)
 }
 
-const isUrl = (v) => /^https?:\/\//.test(v ?? '')
 const hasDetail = (st) => st.date || st.time || st.format || st.place || st.prep || st.memo
 
 // 展开的环节；默认展开当前环节
@@ -88,7 +87,9 @@ const addRound = () =>
 
 const updateStage = (stageId, patch) =>
   commit((selections) => {
-    const st = selections.find((s) => s.id === props.id).stages.find((x) => x.id === stageId)
+    const stages = selections.find((s) => s.id === props.id).stages
+    const st = stages[originalIndex(stages, stageFrom)]
+    if (st.id !== stageId) throw new Error('环节已变化，请重新打开。')
     const { status, ...rest } = patch
     Object.assign(st, rest)
     if (status) setStatus(st, status)
@@ -97,11 +98,13 @@ const updateStage = (stageId, patch) =>
 // 编辑单个环节的时间、形式、地点、准备、面后记录
 const editing = ref(null)
 const picked = ref('')
+let stageFrom
 let editingFrom = ''
 // moreOpen：从格子面板点「形式 / 地点…」进来的，直接展开「更多」
 const moreOpen = ref(false)
 const editStage = (st, open = false) => {
   moreOpen.value = open
+  stageFrom = st
   editing.value = { ...st }
   editingFrom = JSON.stringify(editing.value)
 }
@@ -117,6 +120,7 @@ const rows = (text, min) => Math.min(Math.max(min, (text ?? '').split('\n').leng
 const saveStage = async () => {
   if (editing.value.status === 'booked' && !(editing.value.date && editing.value.time)) return
   const { id, ...patch } = editing.value
+  if (!patch.date) patch.time = ''
   if (await updateStage(id, patch)) editing.value = null
 }
 </script>
@@ -162,7 +166,7 @@ const saveStage = async () => {
 
     <!-- MyPage：每天要登录很多家，ID 一键复制 -->
     <div v-if="sel.mypage || sel.mypageId" class="mypage">
-      <a v-if="sel.mypage" :href="sel.mypage" target="_blank" rel="noopener noreferrer" class="a-btn">MyPage ↗</a>
+      <a v-if="isUrl(sel.mypage)" :href="sel.mypage" target="_blank" rel="noopener noreferrer" class="a-btn">MyPage ↗</a>
       <button v-if="sel.mypageId" type="button" class="a-btn" @click="copyId">
         {{ copied ? '已复制' : `复制 ID ${sel.mypageId}` }}
       </button>
@@ -235,7 +239,7 @@ const saveStage = async () => {
       <dl class="kv panel">
         <template v-if="sel.mypage">
           <dt>MyPage</dt>
-          <dd><a :href="sel.mypage" target="_blank" rel="noopener noreferrer" class="a-link">打开 ↗</a></dd>
+          <dd><a v-if="isUrl(sel.mypage)" :href="sel.mypage" target="_blank" rel="noopener noreferrer" class="a-link">打开 ↗</a><span v-else>{{ sel.mypage }}</span></dd>
         </template>
         <template v-if="sel.mypageId"><dt>MyPage ID</dt><dd>{{ sel.mypageId }}</dd></template>
         <template v-if="sel.notes"><dt>备注</dt><dd><Fold :text="sel.notes" /></dd></template>
@@ -260,7 +264,7 @@ const saveStage = async () => {
           </label>
           <label class="field field--narrow">
             <span>{{ editing.status === 'booked' ? '时间 *' : '时间' }}</span>
-            <input v-model="editing.time" type="time" :required="editing.status === 'booked'" />
+            <input v-model="editing.time" type="time" :disabled="!editing.date" :required="editing.status === 'booked'" />
           </label>
         </div>
         <div class="field">

@@ -1,13 +1,26 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { companyFields, fieldText, priorities } from './config'
-import { exportExcel } from './exportExcel'
+import { compareStages } from './schedule'
 import OutStamp from './OutStamp.vue'
 import { go } from './router'
-import { OFFER, companies, daysUntil, dueLabel, dueTone, filledCount, nextEvent, progress, progressLabel, selStatus, selections, selectionsOf, shortName, stageTone, waitingStages } from './store'
+import { OFFER, companies, daysUntil, dueLabel, dueTone, filledCount, nextEvent, progress, progressLabel, selStatus, selections, selectionsOf, shortName, stageTone, state, waitingStages } from './store'
 
 // 「公司」页：一家公司一张卡，按走到哪一步分列（看板），也可以切成表格
 // 阶段是从选考的环节自动算出来的，不用手动拖：环节点了完成，卡片就自己往右走
+const exporting = ref(false)
+async function download() {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    const { exportExcel } = await import('./exportExcel')
+    exportExcel()
+  } catch {
+    state.notice = '导出失败，请稍后重试。'
+  } finally {
+    exporting.value = false
+  }
+}
 const q = ref('')
 const pref = (k, d) => {
   try {
@@ -43,87 +56,80 @@ const columns = [
 ]
 const order = columns.map((c) => c.key)
 
-const INTERVIEW = /面接|面談|GD|グループ|最終|最终/
+const INTERVIEW = /面接|面談|面试|面谈|GD|グループ|最終|最终/
 // 真正的筛选：ES、书类、各种测试（只是「エントリー」「プレエントリー」「申込」那种登记不算）
-const SCREEN = /ES|エントリーシート|書類|テスト|SPI|検査|CAB|玉手箱|TG-WEB|GAB|課題|動画提出|テーマ応募/i
+const SCREEN = /ES|エントリーシート|書類|テスト|SPI|検査|CAB|玉手箱|TG-WEB|GAB|課題|動画提出|テーマ応募|笔试|网测|简历|书类/i
 
 // 一条选考走到哪一步
-function selPhase(s) {
-  const p = progress(s)
+function selPhase(s, p, waiting) {
   if (p.state === 'ended') return 'ended'
-  if (p.state === 'finished') return s.stages.some((st) => OFFER.test(st.name)) ? 'offer' : 'done'
+  if (p.state === 'finished' && s.stages.some((st) => OFFER.test(st.name))) return 'offer'
+  if (s.kind !== 'イベント' && waiting.length) return waiting.some((st) => INTERVIEW.test(st.name)) ? 'interview' : 'screen'
+  if (p.state === 'finished') return 'done'
   if (p.state === 'empty' || s.kind === 'イベント') return 'explore'
-  const waiting = waitingStages(s)
-  if (waiting.length) return waiting.some((st) => INTERVIEW.test(st.name)) ? 'interview' : 'screen'
   const passed = s.stages.slice(0, p.index)
   if (INTERVIEW.test(p.current.name) || OFFER.test(p.current.name) || passed.some((st) => INTERVIEW.test(st.name))) return 'interview'
   if (SCREEN.test(p.current.name) || passed.some((st) => SCREEN.test(st.name) && st.status === 'done')) return 'screen'
   return 'explore'
 }
 
-// 这家公司里走得最远的那条还在进行的选考
-function companyPhase(sels) {
-  const phases = sels.map(selPhase)
-  const live = phases.filter((x) => order.includes(x))
-  if (live.length) return live.sort((a, b) => order.indexOf(b) - order.indexOf(a))[0]
-  return sels.length ? 'ended' : 'explore'
-}
-const lead = (sels) => {
-  const live = sels.filter((s) => order.includes(selPhase(s)))
-  return live.sort((a, b) => order.indexOf(selPhase(b)) - order.indexOf(selPhase(a)))[0] ?? sels[0]
-}
+// 在数据改变时计算一次状态。搜索和筛选只用现成结果，不为每个字符重新遍历所有环节。
+const summaries = computed(() => selections.value.map((s) => {
+  const p = progress(s)
+  const waiting = waitingStages(s, p)
+  return { s, phase: selPhase(s, p, waiting), status: selStatus(s), waiting: !!waiting.length }
+}))
+const summaryById = computed(() => new Map(summaries.value.map((row) => [row.s.id, row])))
 
-const soonest = (sels) =>
-  sels
-    .map(nextEvent)
-    .filter(Boolean)
-    .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))[0]
-
-// 顶部的状态卡：数的是选考条数（不算イベント）；点一下只看这一类的公司，再点一下取消
-// 面试中、等结果都包含在选考中里；结束了的（out、辞退）在列表最下面的「已结束」里
-const live = (s) => selStatus(s) === 'active'
+// 顶部数字按选考条数（不计イベント）统计，下面筛出的列表按公司显示。
+const live = (row) => row.status === 'active'
 const tiles = [
   { key: 'active', label: '选考中', desc: '正在推进的选考', match: live },
-  { key: 'interview', label: '面试中', desc: '走到面试这一步', match: (s) => live(s) && selPhase(s) === 'interview' && !waitingStages(s).length },
-  { key: 'wait', label: '等结果', desc: '做完了，等通知', match: (s) => live(s) && waitingStages(s).length > 0 },
-  { key: 'offer', label: '内定', desc: '拿到的内定', match: (s) => selStatus(s) === 'offer', optional: true },
+  { key: 'interview', label: '面试中', desc: '走到面试这一步', match: (r) => live(r) && r.phase === 'interview' && !r.waiting },
+  { key: 'wait', label: '等结果', desc: '做完了，等通知', match: (r) => live(r) && r.waiting },
+  { key: 'offer', label: '内定', desc: '拿到的内定', match: (r) => r.status === 'offer', optional: true },
 ]
-const counts = computed(() => Object.fromEntries(tiles.map((t) => [t.key, selections.value.filter(t.match).length])))
+const counts = computed(() => Object.fromEntries(tiles.map((t) => [t.key, summaries.value.filter(t.match).length])))
 const filter = ref('')
-// 内定那张有了才显示
 const shownTiles = computed(() => tiles.filter((t) => !t.optional || counts.value[t.key] || filter.value === t.key))
 const pickTile = (k) => (filter.value = filter.value === k ? '' : k)
-const matchOf = (k) => tiles.find((t) => t.key === k).match
+const clearFilters = () => {
+  q.value = ''
+  filter.value = ''
+}
 
-// 搜索范围：公司名、行业、各条选考的職種・コース
-const haystack = (c) => [c.name, c.fields?.industry, ...selectionsOf(c.id).map((s) => s.course)].filter(Boolean).join(' ').toLowerCase()
-
-const list = computed(() =>
+// 日文输入法的全角英数、半角片假名和不同大小写都能搜到。
+const normalized = (text) => text.normalize('NFKC').toLowerCase().trim()
+const allCompanies = computed(() =>
   companies.value
-    .filter((c) => !q.value.trim() || haystack(c).includes(q.value.trim().toLowerCase()))
-    .filter((c) => !filter.value || selectionsOf(c.id).some(matchOf(filter.value)))
     .map((c) => {
       const sels = selectionsOf(c.id)
-      const phase = companyPhase(sels)
-      const soon = soonest(sels)
-      // past：下一件事已经过了日子（卡片灰掉，排到这一列最后）
-      return { c, sels, phase, over: phase === 'ended', filled: filledCount(c), soon, past: !!soon && daysUntil(soon.date) < 0, lead: lead(sels) }
+      const rows = sels.map((s) => summaryById.value.get(s.id))
+      const liveRows = rows.filter((r) => order.includes(r.phase))
+      const lead = liveRows.reduce((best, r) => !best || order.indexOf(r.phase) > order.indexOf(best.phase) ? r : best, null)
+      const phase = lead?.phase ?? (sels.length ? 'ended' : 'explore')
+      const soon = sels.map(nextEvent).filter(Boolean).sort(compareStages)[0]
+      const kinds = [...new Set(liveRows.map((r) => r.s.kind))]
+      const terms = normalized([c.name, c.fields?.industry, c.fields?.course, ...sels.map((s) => s.course)].filter(Boolean).join(' '))
+      return {
+        c, sels, rows, phase, soon, kinds, terms, lead: lead?.s, filled: filledCount(c),
+        over: phase === 'ended', past: !!soon && daysUntil(soon.date) < 0,
+      }
     })
-    .sort(
-      (a, b) =>
-        a.over - b.over ||
-        a.past - b.past ||
-        (a.soon?.date ?? '9999').localeCompare(b.soon?.date ?? '9999') ||
-        rank(a.c.priority) - rank(b.c.priority) ||
-        a.c.name.localeCompare(b.c.name, 'ja'),
-    ),
+    .sort((a, b) => a.over - b.over || a.past - b.past ||
+      (a.soon?.date ?? '9999').localeCompare(b.soon?.date ?? '9999') ||
+      rank(a.c.priority) - rank(b.c.priority) || a.c.name.localeCompare(b.c.name, 'ja')),
 )
-// 筛选时空的列就不显示了
+const list = computed(() => {
+  const words = normalized(q.value).split(/\s+/).filter(Boolean)
+  const match = tiles.find((t) => t.key === filter.value)?.match
+  return allCompanies.value.filter((r) => (!match || r.rows.some(match)) && words.every((w) => r.terms.includes(w)))
+})
 const board = computed(() =>
-  columns.map((col) => ({ ...col, items: list.value.filter((x) => x.phase === col.key) })).filter((col) => !filter.value || col.items.length),
+  columns.map((col) => ({ ...col, items: list.value.filter((x) => x.phase === col.key) }))
+    .filter((col) => (!q.value.trim() && !filter.value) || col.items.length),
 )
 const ended = computed(() => list.value.filter((x) => x.over))
-const kindsOf = (sels) => [...new Set(sels.filter((s) => order.includes(selPhase(s))).map((s) => s.kind))]
 
 // 都结束了的话，印章上写什么：有 out 就是 OUT～，否则 辞退 / 错过；只是活动参加完了的不盖章
 const stampOf = (sels) => {
@@ -149,8 +155,8 @@ const fieldOf = (c, key) => {
     </div>
   </div>
   <div class="searchbar">
-    <input v-if="companies.length > 5" v-model="q" class="input search" type="search" placeholder="搜公司、行业、职种" />
-    <button type="button" class="a-link" @click="exportExcel">导出 Excel</button>
+    <input v-if="companies.length" v-model="q" aria-label="搜公司、行业、职种" class="input search" type="search" placeholder="搜公司、行业、职种" />
+    <button type="button" class="a-link" title="导出所有公司、选考环节和备忘，不含图片" :disabled="exporting" @click="download">{{ exporting ? '导出中…' : '导出 Excel' }}</button>
   </div>
 
   <div v-if="companies.length" class="tiles">
@@ -167,12 +173,17 @@ const fieldOf = (c, key) => {
       <span class="tile__dot" aria-hidden="true" />{{ t.label }}<b>{{ counts[t.key] }}</b>
     </button>
   </div>
-  <p v-if="filter" class="filter-note">
-    只看「{{ tiles.find((t) => t.key === filter).label }}」的公司（{{ list.length }} 家）
-    <button type="button" class="a-link" @click="filter = ''">显示全部</button>
+  <p v-if="(filter || q.trim()) && list.length" class="filter-note" role="status">
+    <span><template v-if="filter">「{{ tiles.find((t) => t.key === filter).label }}」</template>匹配 {{ list.length }} 家公司</span>
+    <button type="button" class="a-link" @click="clearFilters">显示全部</button>
   </p>
 
   <p v-if="!companies.length" class="state">还没有公司。点「＋ 新增选考」加第一家</p>
+
+  <div v-else-if="!list.length" class="state" role="status">
+    没有符合条件的公司
+    <button type="button" class="a-btn" @click="clearFilters">清除筛选</button>
+  </div>
 
   <template v-else-if="view === 'board'">
     <div class="board">
@@ -186,15 +197,15 @@ const fieldOf = (c, key) => {
         </h2>
         <p v-if="col.hint" class="col__hint">{{ col.hint }}</p>
         <p v-if="!col.items.length && !isFolded(col.key)" class="col__empty">—</p>
-        <ul v-show="!isFolded(col.key)" class="col__list">
-          <li v-for="{ c, sels, soon, past, lead: s } in col.items" :key="c.id">
-            <article class="card" :class="{ 'card--past': past }" @click="go(`/c/${c.id}`)">
+        <ul v-if="!isFolded(col.key)" class="col__list">
+          <li v-for="{ c, sels, soon, past, lead: s, kinds } in col.items" :key="c.id">
+            <article tabindex="0" role="link" @keydown.enter="go(`/c/${c.id}`)" class="card" :class="{ 'card--past': past }" @click="go(`/c/${c.id}`)">
               <div class="card__row">
                 <span class="card__name" :title="c.name">{{ shortName(c.name) }}</span>
                 <span v-if="c.priority" class="tag">{{ c.priority }}</span>
               </div>
               <p class="card__kinds">
-                <span v-for="k in kindsOf(sels)" :key="k" class="tag" :class="`tag--${k}`">{{ k }}</span>
+                <span v-for="k in kinds" :key="k" class="tag" :class="`tag--${k}`">{{ k }}</span>
                 <span v-if="industry(c)" class="card__sub card__industry">{{ industry(c) }}</span>
               </p>
               <p v-if="s?.stages?.length" class="dots" :title="s.stages.map((st) => st.name).join(' → ')">
@@ -213,11 +224,11 @@ const fieldOf = (c, key) => {
       </section>
     </div>
 
-    <details v-if="ended.length" class="ended">
+    <details v-if="ended.length" class="ended" :open="!!q.trim() || !!filter">
       <summary>已结束 <span class="count">{{ ended.length }}</span></summary>
       <ul class="cards">
         <li v-for="{ c, sels } in ended" :key="c.id">
-          <article class="card card--dim card--stamped" @click="go(`/c/${c.id}`)">
+          <article tabindex="0" role="link" @keydown.enter="go(`/c/${c.id}`)" class="card card--dim card--stamped" @click="go(`/c/${c.id}`)">
             <OutStamp v-if="stampOf(sels)" class="card__stamp" :label="stampOf(sels)" />
             <div class="card__row">
               <span class="card__name">{{ shortName(c.name) }}</span>
@@ -243,7 +254,7 @@ const fieldOf = (c, key) => {
       <tbody>
         <tr v-for="{ c, filled, sels, soon, over } in list" :key="c.id" :class="{ 'card--dim': over }" @click="go(`/c/${c.id}`)">
           <td class="table__company">
-            <b :title="c.name">{{ shortName(c.name) }}</b>
+            <button type="button" class="table__link" :title="c.name" @click.stop="go(`/c/${c.id}`)">{{ shortName(c.name) }}</button>
             <OutStamp v-if="over && stampOf(sels)" class="table__stamp" :label="stampOf(sels)" small />
             <span class="card__sub">
               <span v-if="c.priority" class="tag">{{ c.priority }}</span>
@@ -313,6 +324,7 @@ const fieldOf = (c, key) => {
 }
 
 .tile--active { --tone: var(--c-blue); }
+.tile--interview { --tone: #7953b8; }
 .tile--wait { --tone: var(--c-orange); }
 .tile--offer { --tone: var(--c-green); }
 
@@ -328,6 +340,9 @@ const fieldOf = (c, key) => {
 
 /* 很窄的手机（iPhone SE）上收紧一点，三颗放得下一行 */
 @media (max-width: 360px) {
+  .toolbar { gap: 4px; }
+  .toolbar .a-btn { padding-inline: 8px; font-size: 12px; }
+  .toolbar .seg button { padding-inline: 8px; font-size: 12px; }
   .tiles {
     gap: 6px;
   }
@@ -387,6 +402,7 @@ const fieldOf = (c, key) => {
 
 .searchbar .search {
   flex: 1;
+  min-width: 0;
   margin: 0;
 }
 
@@ -540,6 +556,17 @@ const fieldOf = (c, key) => {
   position: absolute;
   right: 12px;
   bottom: 8px;
+}
+
+.table__link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
 }
 
 .table__company {

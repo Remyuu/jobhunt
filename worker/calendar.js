@@ -2,24 +2,26 @@
 // 订阅地址 /api/cal/<token>.ics 不用登录（日历 App 没法登录），靠随机 token 防止别人看到
 // token 每个账户一个（见 adminData.js 的 getToken），后台可以重新生成（旧链接立即失效）
 import { dateMeaning } from '../src/admin/config.js'
+import { meetingOf, webLink } from '../src/admin/links.js'
+import { DAY, jstDay, pendingStages, validDay, validTime } from '../src/admin/schedule.js'
 import { readJobs } from './adminData.js'
 
-const ENDED = ['fail', 'decline', 'missed']
-
 // RFC 5545：文本里的 \ ; , 换行要转义；每行不超过 75 字节，超出折行
-const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
+const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n?|\n/g, '\\n')
 const enc = new TextEncoder()
+const dec = new TextDecoder('utf-8', { ignoreBOM: true })
 function fold(line) {
+  // 整行只编码一次。续行要给开头的空格留 1 字节，不能从一个汉字或 emoji 中间截断。
+  const bytes = enc.encode(line)
+  if (bytes.length <= 75) return line
   const out = []
-  let cur = ''
-  for (const ch of line) {
-    if (enc.encode(cur + ch).length > (out.length ? 74 : 75)) {
-      out.push(cur)
-      cur = ''
-    }
-    cur += ch
+  let start = 0
+  while (start < bytes.length) {
+    let end = Math.min(start + (start ? 74 : 75), bytes.length)
+    while ((bytes[end] & 0xc0) === 0x80) end--
+    out.push(dec.decode(bytes.subarray(start, end)))
+    start = end
   }
-  out.push(cur)
   return out.join('\r\n ')
 }
 
@@ -38,21 +40,20 @@ function event(sel, st, company, origin) {
   const meaning = dateMeaning(st)
   const booked = meaning === 'event'
   const title = `${{ event: '', deadline: '【截止】', unbooked: '【未预约】', result: '【出结果】' }[meaning]}${company} ${st.name}`
-  const lines = ['BEGIN:VEVENT', `UID:${sel.id}-${st.id}@kittywu.fyi`, `DTSTAMP:${stamp()}`, `SUMMARY:${esc(title)}`]
-  if (st.time) {
+  const lines = ['BEGIN:VEVENT', `UID:${esc(sel.id)}-${esc(st.id)}@kittywu.fyi`, `DTSTAMP:${stamp()}`, `SUMMARY:${esc(title)}`]
+  if (validTime(st.time)) {
     lines.push(`DTSTART;TZID=Asia/Tokyo:${ymd(st.date)}T${hm(st.time)}`)
-    lines.push(meaning === 'deadline' ? 'DURATION:PT0M' : 'DURATION:PT1H')
+    lines.push(booked ? 'DURATION:PT1H' : 'DURATION:PT0M')
   } else {
     lines.push(`DTSTART;VALUE=DATE:${ymd(st.date)}`, `DTEND;VALUE=DATE:${ymd(nextDay(st.date))}`)
   }
-  const desc = [`${sel.kind}${sel.course ? ` · ${sel.course}` : ''}`, st.prep && `准备：\n${st.prep}`, st.memo, `${origin}/admin#/s/${sel.id}`]
+  const desc = [`${sel.kind}${sel.course ? ` · ${sel.course}` : ''}`, st.prep && `准备：\n${st.prep}`, st.memo, `${origin}/#/s/${encodeURIComponent(sel.id)}`]
   lines.push(`DESCRIPTION:${esc(desc.filter(Boolean).join('\n\n'))}`)
-  const meet = `${st.place || ''}\n${st.prep || ''}`.match(/https?:\/\/[^\s<>)）]*(zoom\.us|teams\.(microsoft|live)\.com|meet\.google\.com|webex\.com)\/[^\s<>)）]*/)?.[0]
-  if (meet) lines.push(`URL:${meet}`)
-  else if (/^https?:\/\//.test(st.place || '')) lines.push(`URL:${st.place}`)
-  else if (st.place) lines.push(`LOCATION:${esc(st.place)}`)
+  const link = meetingOf({ st })?.url || webLink(st.place)
+  if (link) lines.push(`URL:${link}`)
+  if (st.place && !webLink(st.place)) lines.push(`LOCATION:${esc(st.place)}`)
   // 截止：前一天 + 当天提前 3 小时；活动：前一天 + 提前 1 小时 + 15 分钟 + 5 分钟（全天的就当天早上 9 点）
-  if (st.time) {
+  if (validTime(st.time)) {
     lines.push(...alarm('-P1D', title), ...alarm(booked ? '-PT1H' : '-PT3H', title))
     // 约好要去的：开始前 15 分钟、5 分钟再各提醒一次
     if (booked) lines.push(...alarm('-PT15M', title), ...alarm('-PT5M', title))
@@ -66,17 +67,15 @@ function event(sel, st, company, origin) {
 // 每天完成了什么：把标成 done 的环节按完成日（doneAt，没有就用环节日期）归到一天，
 // 每天一个全天事件「✅ 完成 N 件」，不带提醒。选考后来挂了也照样算——做过的事就是做过了
 const DONE_DAYS = 120
-function doneEvents(selections, name, origin) {
-  const jst = (ms) => new Date(ms + 9 * 36e5).toISOString().slice(0, 10)
-  const since = jst(Date.now() - DONE_DAYS * 864e5)
-  const today = jst(Date.now())
+function doneEvents(selections, name, origin, today) {
+  const since = jstDay(Date.parse(today) - DONE_DAYS * DAY)
   const days = new Map()
   for (const sel of selections) {
     for (const st of sel.stages ?? []) {
       if (st.status !== 'done') continue
-      const day = (st.doneAt || st.date || '').slice(0, 10)
+      const day = String(st.doneAt || st.date || '').slice(0, 10)
       // 提前做完、又没记 doneAt 的（日期还在将来）不知道哪天做的，不放
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < since || day > today) continue
+      if (!validDay(day) || day < since || day > today) continue
       if (!days.has(day)) days.set(day, [])
       days.get(day).push({ time: st.doneAt ? '' : st.time || '', text: `${name(sel.companyId)} ${st.name}` })
     }
@@ -95,7 +94,7 @@ function doneEvents(selections, name, origin) {
       `DTSTART;VALUE=DATE:${ymd(day)}`,
       `DTEND;VALUE=DATE:${ymd(nextDay(day))}`,
       'TRANSP:TRANSPARENT',
-      `DESCRIPTION:${esc(`${desc}\n\n${origin}/admin`)}`,
+      `DESCRIPTION:${esc(`${desc}\n\n${origin}/#/`)}`,
       'END:VEVENT',
     )
   }
@@ -104,7 +103,9 @@ function doneEvents(selections, name, origin) {
 
 export async function calendar(env, ns, origin) {
   const { selections, companies } = await readJobs(env, ns)
-  const name = (id) => (companies.find((c) => c.id === id)?.name ?? '').replace(/株式会社|（株）|\(株\)/g, '').trim()
+  const today = jstDay()
+  const names = new Map(companies.map((c) => [c.id, c.name.replace(/株式会社|（株）|\(株\)/g, '').trim() || c.name]))
+  const name = (id) => names.get(id) ?? ''
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -126,13 +127,9 @@ export async function calendar(env, ns, origin) {
     'END:VTIMEZONE',
   ]
   for (const sel of selections) {
-    const stages = sel.stages ?? []
-    if (stages.some((st) => ENDED.includes(st.status))) continue
-    for (const st of stages) {
-      if (st.date && ['todo', 'booked'].includes(st.status)) lines.push(...event(sel, st, name(sel.companyId), origin))
-    }
+    for (const st of pendingStages(sel, today)) lines.push(...event(sel, st, name(sel.companyId), origin))
   }
-  lines.push(...doneEvents(selections, name, origin))
+  lines.push(...doneEvents(selections, name, origin, today))
   lines.push('END:VCALENDAR')
   return new Response(lines.map(fold).join('\r\n') + '\r\n', {
     headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-store' },

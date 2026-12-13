@@ -4,14 +4,12 @@
 //   今天截止 / 出结果的：名字后面带个小标签
 import { computed, ref } from 'vue'
 import LinkHints from './LinkHints.vue'
+import { dateText } from './schedule'
+import { isPast, today } from './store'
 import { go } from './router'
-import { isOffline, meetingOf, minsTo, needsLink, now, startText, todayPlan, tomorrowNoLink } from './today'
+import { isOffline, meetingOf, needsLink, startText, todayPlan, tomorrowNoLink } from './today'
 
-const weekday = ['日', '一', '二', '三', '四', '五', '六']
-const title = computed(() => {
-  const d = new Date(now.value)
-  return `${d.getMonth() + 1}/${d.getDate()}（${weekday[d.getDay()]}）`
-})
+const title = computed(() => dateText(today()))
 const rows = computed(() =>
   [
     ...todayPlan.value.events.map((x) => ({ x, type: 'event' })),
@@ -20,7 +18,7 @@ const rows = computed(() =>
   ].sort((a, b) => (a.x.st.time || '99').localeCompare(b.x.st.time || '99')),
 )
 // 过去了的灰掉：日程按开始后 1 小时算，截止按钟点算
-const over = (r) => !!r.x.st.time && minsTo(r.x) < (r.type === 'event' ? -60 : 0)
+const over = (r) => isPast(r.x)
 const sub = (r) => {
   if (r.type !== 'event') return r.x.st.name
   return r.x.st.time ? `${r.x.st.name} · ${over(r) ? '已结束' : startText(r.x)}` : r.x.st.name

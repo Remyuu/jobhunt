@@ -6,6 +6,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import LinkHints from './LinkHints.vue'
 import StageSheet from './StageSheet.vue'
+import { clearSchedule } from './schedule'
 import { go } from './router'
 import { commit, setStatus, state } from './store'
 import { dismiss, isOffline, meetingOf, now, reminder, startText } from './today'
@@ -84,7 +85,11 @@ const missed = async () => {
 const reschedule = async () => {
   const item = x.value
   const key = cur.value.key
-  if (await commit((list) => Object.assign(stageOf(list, item), { status: 'todo', date: '', time: '' }))) dismiss(key)
+  const ok = await commit((list) => {
+    const st = stageOf(list, item)
+    clearSchedule(st)
+  })
+  if (ok) dismiss(key)
 }
 </script>
 

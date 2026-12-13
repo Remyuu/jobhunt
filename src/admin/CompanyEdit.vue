@@ -5,7 +5,7 @@ import ImageList from './ImageList.vue'
 import More from './More.vue'
 import { companyFields, companySections, eventTypes, legacyLabels, priorities, templates, hiddenLegacy } from './config'
 import { back, go, useLeaveGuard } from './router'
-import { blankCompany, commit, companies, findCompany, selectionsOf, state, today, uid } from './store'
+import { blankCompany, commit, companies, findCompany, selectionsOf, originalIndex, removeOriginal, state, today, uid } from './store'
 
 // id 为空 = 新增公司
 const props = defineProps({ id: { type: String, default: '' } })
@@ -74,7 +74,7 @@ const save = async () => {
   const fields = Object.fromEntries(Object.entries(form.value.fields).filter(([, v]) => v?.trim()))
   const record = { ...form.value, name, fields }
   const ok = await commit((selections, list) => {
-    const i = list.findIndex((c) => c.id === record.id)
+    const i = originalIndex(list, original)
     if (i >= 0) list[i] = record
     else {
       list.push(record)
@@ -93,14 +93,15 @@ const used = computed(() => (props.id ? selectionsOf(props.id).length : 0))
 const remove = async () => {
   if (used.value) return alert(`这家公司还有 ${used.value} 条选考，先把选考删掉才能删公司`)
   if (!confirm(`删除「${form.value.name}」这家公司？`)) return
-  if (!(await commit((_, list) => list.splice(list.findIndex((c) => c.id === props.id), 1)))) return
+  if (!(await commit((_, list) => removeOriginal(list, original)))) return
   release()
   go('/c', { replace: true })
 }
 </script>
 
 <template>
-  <form class="form" @submit.prevent="save">
+  <p v-if="id && !original" class="state">找不到这条记录，可能已经删除了。</p>
+  <form v-else class="form" @submit.prevent="save">
     <div class="detail-bar">
       <button type="button" class="back" @click="back(id ? `/c/${id}` : '/c')">取消</button>
       <b>{{ id ? '编辑公司信息' : '新增公司' }}</b>

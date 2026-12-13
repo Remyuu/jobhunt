@@ -1,12 +1,14 @@
 <script setup>
-// 右下角的「＋」：点开选「本選考」「インターン」（各自带默认流程），或者快速「记一件事」
-import { onBeforeUnmount, ref, watch } from 'vue'
+// 导航栏的「＋」：点开选「本選考」「インターン」（各自带默认流程），或者快速「记一件事」
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import QuickAdd from './QuickAdd.vue'
-import { go } from './router'
+import { go, route } from './router'
 import { state } from './store'
 
 const open = ref(false)
 const quick = ref(null)
+const trigger = ref(null)
+const menu = ref(null)
 
 const add = (kind) => {
   open.value = false
@@ -18,32 +20,45 @@ const note = () => {
 }
 
 // 菜单开着：按 Esc 关掉
-const onKey = (e) => e.key === 'Escape' && (open.value = false)
-watch(open, (v) => (v ? addEventListener('keydown', onKey) : removeEventListener('keydown', onKey)))
+const close = () => {
+  open.value = false
+  trigger.value?.focus()
+}
+const onKey = (e) => {
+  if (e.key === 'Escape') close()
+}
+watch(() => route.parts, () => (open.value = false))
+watch(open, (v) => {
+  if (v) {
+    addEventListener('keydown', onKey)
+    nextTick(() => menu.value?.querySelector('button')?.focus())
+  } else removeEventListener('keydown', onKey)
+})
 onBeforeUnmount(() => removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <div v-if="open" class="fab-mask" @click="open = false" />
+  <div v-if="open" class="fab-mask" @click="close" />
   <div class="fab-wrap">
-    <div v-if="open" class="fab-menu" role="menu">
-      <button type="button" class="fab-item" role="menuitem" @click="add('本選考')">
+    <div v-if="open" id="new-actions" ref="menu" class="fab-menu" role="group" aria-label="新增方式">
+      <button type="button" class="fab-item" @click="add('本選考')">
         <span class="fab-item__icon fab-item__icon--blue">本</span>
         <span class="fab-item__text"><b>新增本選考</b><small>ES → 適性検査 → 面接×3 → 内々定</small></span>
       </button>
-      <button type="button" class="fab-item" role="menuitem" @click="add('インターン')">
+      <button type="button" class="fab-item" @click="add('インターン')">
         <span class="fab-item__icon fab-item__icon--orange">イ</span>
         <span class="fab-item__text"><b>新增インターン</b><small>ES → 適性検査 → 面接 → 参加</small></span>
       </button>
-      <button type="button" class="fab-item fab-item--plain" role="menuitem" @click="note">
+      <button type="button" class="fab-item fab-item--plain" @click="note">
         <span class="fab-item__icon">✎</span>
         <span class="fab-item__text"><b>记一件事</b><small>看邮件时快速记个日程</small></span>
       </button>
     </div>
-    <button type="button" class="fab" :class="{ 'is-open': open }" :aria-expanded="open" aria-label="新增" @click="open = !open">
+    <button ref="trigger" type="button" class="fab" :aria-controls="open ? 'new-actions' : undefined" :class="{ 'is-open': open }" :aria-expanded="open" aria-label="新增" @click="open = !open">
       <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
         <path d="M12 5v14M5 12h14" />
       </svg>
+      <span class="fab-label">新增</span>
     </button>
   </div>
   <QuickAdd ref="quick" bare :day="state.pickedDay" />
@@ -51,49 +66,46 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey))
 
 <style scoped>
 .fab-wrap {
-  position: fixed;
-  right: max(18px, calc((100vw - 960px) / 2 + 18px));
-  bottom: calc(24px + env(safe-area-inset-bottom));
+  position: relative;
   z-index: 8;
-  display: grid;
-  justify-items: end;
-  gap: 12px;
-}
-
-/* 手机：浮在底部标签栏上面 */
-@media (max-width: 759px) {
-  .fab-wrap {
-    right: 16px;
-    bottom: calc(76px + env(safe-area-inset-bottom));
-  }
 }
 
 .fab {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 15px 0 12px;
   border: none;
-  border-radius: 50%;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
   background: var(--c-accent);
-  box-shadow: var(--shadow-pop);
   color: #fff;
   cursor: pointer;
+}
+
+.fab svg {
+  width: 18px;
+  height: 18px;
   transition: transform 0.2s;
 }
 
-.fab.is-open {
-  transform: rotate(45deg);
-}
+.fab.is-open svg { transform: rotate(45deg); }
 
 .fab-mask {
   position: fixed;
   inset: 0;
   z-index: 7;
-  background: rgba(29, 27, 25, 0.18);
+  background: rgba(29, 27, 25, 0.14);
 }
 
 .fab-menu {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
   display: grid;
   gap: 4px;
   width: min(290px, calc(100vw - 32px));
@@ -101,6 +113,27 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey))
   border-radius: 18px;
   background: var(--c-white);
   box-shadow: var(--shadow-pop);
+}
+
+/* 手机上加号占底栏中间的固定位置，不会遮住待办或日历里的操作。 */
+@media (max-width: 759px) {
+  .fab-wrap {
+    position: fixed;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    left: 50%;
+    margin-left: -22px;
+  }
+  .fab { width: 44px; height: 44px; padding: 0; box-shadow: var(--shadow-card); }
+  .fab svg { width: 24px; height: 24px; }
+  .fab-label { display: none; }
+  .fab-menu {
+    top: auto;
+    right: 50%;
+    bottom: calc(100% + 24px);
+    transform: translateX(50%);
+    max-height: calc(100dvh - 108px);
+    overflow: auto;
+  }
 }
 
 .fab-item {

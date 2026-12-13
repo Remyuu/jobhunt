@@ -11,8 +11,10 @@ const editing = ref(false)
 const draft = ref('')
 const box = ref(null)
 
+let original
 const edit = async () => {
-  draft.value = text.value
+  original = text.value
+  draft.value = original
   editing.value = true
   await nextTick()
   box.value?.focus()
@@ -21,6 +23,7 @@ const save = async () => {
   const value = draft.value.trim()
   const ok = await commit((_, companies) => {
     const c = companies.find((x) => x.id === props.company.id)
+    if ((c.fields?.appeal?.trim() ?? '') !== original) throw new Error('这段内容已在别处修改，请先复制草稿再重新打开。')
     c.fields = { ...c.fields, appeal: value }
   })
   if (ok) editing.value = false

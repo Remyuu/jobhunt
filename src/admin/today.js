@@ -1,35 +1,17 @@
 // 今天的日程 + 到点提醒（会前 15 分钟、5 分钟，结束后问一句「参加了吗」）
 // 只读数据，不加字段：会议链接从「地点」和「要准备的」里认；找不到就给出去哪里找的线索
 import { computed, ref } from 'vue'
-import { dateMeaning } from './config'
-import { parsePrep } from './prep'
-import { agenda, companyName, today } from './store'
+import { dateMeaning } from './config.js'
+import { parsePrep } from './prep.js'
+import { agenda, companyName, today } from './store.js'
+import { now } from './clock.js'
+import { webLink as isUrl, meetingApp, meetingOf } from './links.js'
+import { EVENT_MINUTES, startTime } from './schedule.js'
 
-// 跟着系统时间走：每 15 秒看一次表
-export const now = ref(Date.now())
-setInterval(() => (now.value = Date.now()), 15000)
-document.addEventListener('visibilitychange', () => (now.value = Date.now()))
-
-const isUrl = (v) => /^https?:\/\//.test(v ?? '')
-const URLS = /https?:\/\/[^\s<>)）\]】」]+/g
-const APPS = [
-  ['Zoom', /zoom\.us\//],
-  ['Teams', /teams\.(microsoft|live)\.com\//],
-  ['Google Meet', /meet\.google\.com\//],
-  ['Webex', /webex\.com\//],
-  ['Whereby', /whereby\.com\//],
-]
-export const meetingApp = (url) => APPS.find(([, re]) => re.test(url))?.[0] ?? ''
-
-// 能直接进会议的链接：先看「地点」，再看「要准备的」里写的网址
-export function meetingOf({ st }) {
-  const urls = [isUrl(st.place) ? st.place.trim() : '', ...(st.prep?.match(URLS) ?? [])].filter(Boolean)
-  const url = urls.find(meetingApp)
-  return url ? { url, app: meetingApp(url) } : null
-}
+export { now, meetingOf }
 
 // 线下的（写了地址，或形式是线下）不需要会议链接
-export const isOffline = ({ st }) => st.format === '线下' || (!!st.place?.trim() && !isUrl(st.place) && st.format !== '线上')
+export const isOffline = ({ st }) => /线下|対面|オフライン/.test(st.format) || (!!st.place?.trim() && !isUrl(st.place) && !/线上|オンライン/.test(st.format))
 export const needsLink = (x) => !isOffline(x) && !meetingOf(x)
 
 // 没有会议链接时：去哪里找
@@ -54,37 +36,31 @@ export function linkHints(x) {
   return { lines, links, mail: `https://mail.google.com/mail/#search/${encodeURIComponent(name)}`, name }
 }
 
-export const startOf = ({ st }) => new Date(`${st.date}T${st.time}`).getTime()
+export const startOf = ({ st }) => startTime(st)
 export const minsTo = (x) => (startOf(x) - now.value) / 60000
 
 // 今天的事，分三类：要去的（日程）、今天截止的、今天出结果的
 export const todayPlan = computed(() => {
-  now.value // 过了零点也会重新算
-  const list = agenda.value.dated.filter((x) => x.st.date === today())
+  const list = agenda.value.dated.filter((x) => x.days === 0)
   const of = (...kinds) => list.filter((x) => kinds.includes(dateMeaning(x.st)))
   return { events: of('event'), deadlines: of('deadline', 'unbooked'), results: of('result') }
 })
 
 // 明天要去的线上日程里，还没有会议链接的（提前一天去确认）
 export const tomorrowNoLink = computed(() => {
-  now.value
-  const d = new Date(`${today()}T00:00`)
-  d.setDate(d.getDate() + 1)
-  const day = d.toLocaleDateString('sv-SE')
-  return agenda.value.dated.filter((x) => x.st.date === day && dateMeaning(x.st) === 'event' && needsLink(x))
+  return agenda.value.dated.filter((x) => x.days === 1 && dateMeaning(x.st) === 'event' && needsLink(x))
 })
 
 // 提醒：一件日程在一天里最多弹三次
 //   soon15：开始前 15〜5 分钟
 //   soon5 ：开始前 5 分钟 〜 开始后 10 分钟（晚打开页面也还来得及进）
 //   after ：开始 1 小时后（没有结束时间，按 1 小时算），问参加了没有
-const LENGTH = 60
 export function phaseOf(x) {
   if (!x.st.time) return ''
   const m = minsTo(x)
   if (m <= 15 && m > 5) return 'soon15'
   if (m <= 5 && m >= -10) return 'soon5'
-  if (m <= -LENGTH) return 'after'
+  if (m <= -EVENT_MINUTES) return 'after'
   return ''
 }
 
@@ -92,17 +68,18 @@ export function phaseOf(x) {
 const KEY = 'admin.reminded'
 function readSeen() {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    return v.day === today() ? v.keys : []
+    const v = JSON.parse(window.localStorage.getItem(KEY) ?? '{}')
+    return v?.day === today() && Array.isArray(v.keys) ? v.keys : []
   } catch {
     return []
   }
 }
-const seen = ref(readSeen())
+const seen = ref(null)
+const seenKeys = () => seen.value?.day === today() ? seen.value.keys : readSeen()
 export function dismiss(key) {
-  seen.value = [...readSeen(), key]
+  seen.value = { day: today(), keys: [...new Set([...seenKeys(), ...readSeen(), key])] }
   try {
-    localStorage.setItem(KEY, JSON.stringify({ day: today(), keys: seen.value }))
+    window.localStorage.setItem(KEY, JSON.stringify(seen.value))
   } catch {
     // 存不了就只在这次有效
   }
@@ -111,17 +88,21 @@ export function dismiss(key) {
 // 现在该弹哪一个：马上开始的优先，其次 15 分钟内的，最后才是「参加了吗」
 const ORDER = ['soon5', 'soon15', 'after']
 export const reminder = computed(() => {
+  const dismissed = seenKeys()
   const due = todayPlan.value.events
     .map((x) => ({ x, phase: phaseOf(x) }))
     .filter((r) => r.phase)
-    .map((r) => ({ ...r, key: `${r.x.key}/${r.phase}` }))
-    .filter((r) => !seen.value.includes(r.key))
+    .map((r) => ({ ...r, key: `${r.x.key}/${r.x.st.time}/${r.phase}` }))
+    .filter((r) => !dismissed.includes(r.key))
   due.sort((a, b) => ORDER.indexOf(a.phase) - ORDER.indexOf(b.phase) || startOf(a.x) - startOf(b.x))
   return due[0] ?? null
 })
 
 export const startText = (x) => {
   const m = minsTo(x)
-  if (m > 0) return m < 60 ? `${Math.ceil(m)} 分钟后开始` : `${Math.floor(m / 60)} 小时 ${Math.ceil(m % 60)} 分钟后开始`
+  if (m > 0) {
+    const n = Math.ceil(m)
+    return n < 60 ? `${n} 分钟后开始` : `${Math.floor(n / 60)} 小时${n % 60 ? ` ${n % 60} 分钟` : ''}后开始`
+  }
   return -m < 1 ? '现在开始' : `已经开始 ${Math.floor(-m)} 分钟`
 }

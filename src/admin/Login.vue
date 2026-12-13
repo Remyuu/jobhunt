@@ -15,6 +15,7 @@ const error = ref('')
 const busy = ref(false)
 const joining = ref(false)
 const userInput = ref(null)
+const dialog = ref(null)
 
 // Google 登录失败跳回来时，网址上带着 ?login_error=<原因>
 const googleErrors = {
@@ -29,6 +30,7 @@ const googleErrors = {
 }
 
 onMounted(() => {
+  dialog.value.showModal()
   const url = new URL(location.href)
   const code = url.searchParams.get('login_error')
   if (code) {
@@ -49,7 +51,7 @@ async function submit() {
   }
   busy.value = true
   try {
-    await login(user.value.trim(), password.value)
+    if (!(await login(user.value.trim(), password.value))) return
     password.value = ''
     emit('done')
   } catch (e) {
@@ -71,9 +73,9 @@ function register() {
 </script>
 
 <template>
-  <div class="login">
+  <dialog ref="dialog" class="login" aria-labelledby="login-title" @cancel.prevent>
     <div class="login__card">
-      <h1 class="login__title">就活</h1>
+      <h1 id="login-title" class="login__title"><img src="/jobhunt/logo.svg" width="44" height="44" alt="" />就活</h1>
       <p class="login__sub">登录后继续</p>
 
       <form class="login__form" @submit.prevent="submit">
@@ -111,16 +113,23 @@ function register() {
         <p class="login__hint">注册后设一个密码，以后用邮箱＋密码登录就行。每个账户的数据互相看不到。</p>
       </div>
     </div>
-  </div>
+  </dialog>
 </template>
 
 <style scoped>
-.login {
+.login[open] {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: inherit;
   display: grid;
-  place-items: center;
+  justify-items: center;
+  align-items: safe center;
   padding: 16px;
   overflow-y: auto;
   background: var(--c-cream);
@@ -143,11 +152,19 @@ function register() {
 }
 
 .login__title {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
   margin: 0;
   font-family: var(--font-serif);
   font-size: 28px;
   font-weight: 700;
   text-align: center;
+}
+
+.login__title img {
+  border-radius: 12px;
 }
 
 .login__sub {

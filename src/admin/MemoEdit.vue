@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { back, go, useLeaveGuard } from './router'
-import { commitMemos, state, uid } from './store'
+import { commitMemos, originalIndex, removeOriginal, state, uid } from './store'
 
 const props = defineProps({ id: { type: String, default: '' } })
 const old = state.snap.memos.find((m) => m.id === props.id)
@@ -13,7 +13,7 @@ const save = async () => {
   const now = new Date().toISOString()
   const memo = { ...form.value, id: props.id || uid(), createdAt: form.value.createdAt ?? (props.id ? undefined : now), updatedAt: now }
   const ok = await commitMemos((list) => {
-    const i = list.findIndex((m) => m.id === memo.id)
+    const i = originalIndex(list, old)
     if (i >= 0) list[i] = memo
     else list.push(memo)
   })
@@ -24,7 +24,7 @@ const save = async () => {
 
 const remove = async () => {
   if (!confirm(`删除「${form.value.title || '无标题'}」？`)) return
-  if (!(await commitMemos((list) => list.splice(list.findIndex((m) => m.id === props.id), 1)))) return
+  if (!(await commitMemos((list) => removeOriginal(list, old)))) return
   release()
   go('/m', { replace: true })
 }

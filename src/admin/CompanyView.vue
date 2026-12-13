@@ -7,8 +7,9 @@ import StageGrid from './StageGrid.vue'
 import StageSheet from './StageSheet.vue'
 import { companyFields, companySections, fieldText, hiddenLegacy, legacyLabels, memoPhases } from './config'
 import { markdown } from './markdown'
+import { webLink } from './links'
 import { go } from './router'
-import { commit, findCompany, nextEvent, OFFER, progressLabel, selectionsOf, shortDate, today, uid } from './store'
+import { commit, findCompany, nextEvent, OFFER, originalIndex, progressLabel, selectionsOf, shortDate, today, uid } from './store'
 
 const props = defineProps({ id: { type: String, required: true } })
 
@@ -21,7 +22,7 @@ const mypages = computed(() => {
   const seen = new Set()
   return sels.value
     .filter((x) => x.mypage || x.mypageId)
-    .map((x) => ({ url: /^https?:\/\//.test(x.mypage ?? '') ? x.mypage : '', id: x.mypageId?.trim() ?? '' }))
+    .map((x) => ({ url: webLink(x.mypage), id: x.mypageId?.trim() ?? '' }))
     .filter((m) => {
       const k = `${m.url}|${m.id}`
       return !seen.has(k) && seen.add(k)
@@ -88,15 +89,17 @@ const addMemo = async () => {
 const editing = ref(null)
 const editText = ref('')
 const startEdit = (m) => {
-  editing.value = m.id
+  editing.value = m
   editText.value = m.text
 }
-const saveEdit = async (m) => {
+const saveEdit = async () => {
   const text = editText.value.trim()
   if (!text && !confirm('内容清空了，删掉这条备忘？')) return
   const ok = await commit((_, list) => {
     const c = list.find((x) => x.id === props.id)
-    c.memos = text ? c.memos.map((x) => (x.id === m.id ? { ...x, text } : x)) : c.memos.filter((x) => x.id !== m.id)
+    const index = originalIndex(c.memos ?? [], editing.value)
+    if (text) c.memos[index].text = text
+    else c.memos.splice(index, 1)
   })
   if (ok) editing.value = null
 }
@@ -108,7 +111,7 @@ const legacy = computed(() =>
     .filter(([k, v]) => v?.trim() && !companyFields.some((f) => f.key === k) && !hiddenLegacy.includes(k))
     .map(([k, v]) => ({ key: k, label: legacyLabels[k] ?? k, value: v.trim() })),
 )
-const link = (key) => company.value.fields?.[key]?.trim()
+const link = (key) => webLink(company.value.fields?.[key])
 </script>
 
 <template>
@@ -196,11 +199,11 @@ const link = (key) => company.value.fields?.[key]?.trim()
           <p v-if="!g.count" class="missing">还没有备忘</p>
           <div v-for="m in g.items" :key="m.id" class="memo__item">
             <span class="who" :class="`who--${m.by}`">{{ m.by === 'ai' ? 'AI' : '我' }}</span>
-            <div v-if="editing === m.id" class="memo__text">
+            <div v-if="editing?.id === m.id" class="memo__text">
               <textarea v-model="editText" class="input" rows="3" aria-label="改备忘" />
               <div class="add__bar">
                 <button type="button" class="a-btn" @click="editing = null">取消</button>
-                <button type="button" class="a-btn a-btn--solid" @click="saveEdit(m)">保存</button>
+                <button type="button" class="a-btn a-btn--solid" @click="saveEdit">保存</button>
               </div>
             </div>
             <button v-else type="button" class="memo__text memo__btn" title="点一下修改" @click="startEdit(m)">

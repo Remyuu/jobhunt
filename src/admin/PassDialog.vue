@@ -1,9 +1,10 @@
 <script setup>
 // 点「通过」：在等的环节记成通过，顺手把下一关的日期、时间填了（收到面试通知时一步搞定）
-// 填了日期 + 时间 = 已经约好那天去（已预约）；只填日期 = 截止日 / 预约期限；都不填也行
+// 可以记带具体钟点的截止日。已预约的面试才按参加时间提醒。
 import { computed, ref, watch } from 'vue'
+import { dateMeaning } from './config'
 import EditDialog from './EditDialog.vue'
-import { commit, findSelection, setStatus, state } from './store'
+import { commit, findSelection, originalIndex, setStatus, state } from './store'
 
 // pass：{ selId, stageIds } 或 null
 const props = defineProps({ pass: { type: Object, default: null } })
@@ -22,9 +23,13 @@ const waitingNames = computed(() => (sel.value ? sel.value.stages.filter((st) =>
 const date = ref('')
 const time = ref('')
 const place = ref('')
+const booked = ref(false)
+let original
 watch(
   () => props.pass,
   () => {
+    original = sel.value
+    booked.value = !!nextStage.value && ['unbooked', 'event'].includes(dateMeaning(nextStage.value))
     date.value = nextStage.value?.date ?? ''
     time.value = nextStage.value?.time ?? ''
     place.value = nextStage.value?.place ?? ''
@@ -32,10 +37,10 @@ watch(
 )
 
 const save = async () => {
-  const { selId, stageIds } = props.pass
+  const { stageIds } = props.pass
   const nextId = nextStage.value?.id
   const ok = await commit((list) => {
-    const s = list.find((x) => x.id === selId)
+    const s = list[originalIndex(list, original)]
     s.stages.filter((st) => stageIds.includes(st.id)).forEach((st) => (st.passed = true))
     const st = s.stages.find((x) => x.id === nextId)
     if (!st) return
@@ -43,7 +48,9 @@ const save = async () => {
       st.date = date.value
       st.time = time.value
       if (place.value.trim()) st.place = place.value.trim()
-      if (time.value) setStatus(st, 'booked')
+      const attending = booked.value && !!time.value
+      setStatus(st, attending ? 'booked' : 'todo')
+      if (!attending && dateMeaning(st) !== 'result') st.dateKind = 'deadline'
     }
   })
   if (ok) emit('close')
@@ -66,11 +73,15 @@ const save = async () => {
             <input v-model="time" type="time" :disabled="!date" />
           </label>
         </div>
+        <div v-if="date && time" class="pills" role="group" aria-label="日期用途">
+          <button type="button" :aria-pressed="!booked" @click="booked = false">截止时间</button>
+          <button type="button" :aria-pressed="booked" @click="booked = true">已预约</button>
+        </div>
         <label v-if="date" class="field">
           <span>链接 / 地点（可不填）</span>
           <input v-model="place" placeholder="Zoom 链接、地址" />
         </label>
-        <p class="hint" style="margin: 0">填了时间 = 已经约好那天去；只填日期 = 预约 / 提交的期限。还不知道就直接保存。</p>
+        <p class="hint" style="margin: 0">只填日期会记为截止日。时间按日本时间填写，下一关还没定可以直接保存。</p>
       </template>
     </template>
   </EditDialog>
